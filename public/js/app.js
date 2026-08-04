@@ -17,6 +17,58 @@ let currentMission = null;
 let filteredEntities = [];
 let allEntities = [];
 
+// ==================== Unified History System ====================
+window.takeSnapshot = (description) => {
+    // Sync 3D Scenery if present before saving snapshot
+    if (window.sceneryObjects && Array.isArray(window.sceneryObjects)) {
+        currentMission.scenery = window.sceneryObjects;
+    }
+    appState.set('mission', currentMission);
+    appState.saveSnapshot(description);
+};
+
+window.addEventListener('load', () => {
+    appState.addEventListener('undo-stack-changed', () => {
+        const undoStack = appState.get('undoStack');
+        const latestEl = document.getElementById('history-latest-action');
+        const listUl = document.getElementById('history-list-ul');
+        const btnUndo = document.getElementById('btn-undo');
+        const btnRedo = document.getElementById('btn-redo');
+        
+        if (btnUndo) btnUndo.disabled = !appState.canUndo();
+        if (btnRedo) btnRedo.disabled = !appState.canRedo();
+
+        if (latestEl && listUl) {
+            if (undoStack && undoStack.length > 0) {
+                const latest = undoStack[undoStack.length - 1];
+                latestEl.textContent = latest.description || 'Action';
+                
+                // Populate dropdown
+                listUl.innerHTML = '';
+                // Show in reverse chronological order (newest at top)
+                [...undoStack].reverse().forEach(item => {
+                    const li = document.createElement('li');
+                    li.className = 'px-3 py-1.5 text-xs text-[var(--text-primary)] hover:bg-[var(--bg-input)] cursor-pointer truncate border-b border-[var(--border-dark)] last:border-0';
+                    li.textContent = item.description || 'Action';
+                    listUl.appendChild(li);
+                });
+            } else {
+                latestEl.textContent = 'No recent changes';
+                listUl.innerHTML = '<li class="px-3 py-1.5 text-xs text-gray-400">Empty</li>';
+            }
+        }
+    });
+
+    appState.addEventListener('state-restored', (e) => {
+        if (e.detail && e.detail.mission) {
+            currentMission = e.detail.mission;
+            refreshEntities();
+            refreshObjectives();
+            refreshOutcomes();
+        }
+    });
+});
+
 // ==================== Initialization ====================
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -82,6 +134,12 @@ async function saveMission() {
     try {
         showLoading(true);
         const description = prompt('Enter save description (optional):') || 'Manual save';
+
+        // Synchronize any 3D Scenery changes from the Scenery Viewer if it has been loaded
+        if (window.sceneryObjects && Array.isArray(window.sceneryObjects)) {
+            // We ensure it gets attached to the current 2D mission state before saving
+            currentMission.scenery = window.sceneryObjects;
+        }
 
         await api.saveMission(currentMission, description);
 
@@ -1038,7 +1096,9 @@ async function performBulkAssign() {
         }
 
         // Save mission
-        await api.saveMission(currentMission, `Bulk assign ${selectedEntities.length} entities to ${targetName}`);
+        const desc = `Bulk assign ${selectedEntities.length} entities to ${targetName}`;
+        window.takeSnapshot('[2D] ' + desc);
+        await api.saveMission(currentMission, desc);
 
         showNotification(`Successfully assigned ${selectedEntities.length} entities to ${targetName}`, 'success');
         document.getElementById('bulk-assign-modal').classList.remove('show');
@@ -1290,7 +1350,9 @@ async function applyEntityEdits() {
         }
 
         // Save mission
-        await api.saveMission(currentMission, `Bulk edit ${updatedCount} entities`);
+        const desc = `Bulk edit ${updatedCount} entities`;
+        window.takeSnapshot('[2D] ' + desc);
+        await api.saveMission(currentMission, desc);
         await loadMission();
 
         let message = `Successfully updated ${updatedCount} entities`;

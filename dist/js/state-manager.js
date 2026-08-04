@@ -152,6 +152,7 @@ class StateManager extends EventTarget {
 
         this.setMission(snapshot.mission);
         this.dispatchEvent(new CustomEvent('undo-stack-changed'));
+        this.dispatchEvent(new CustomEvent('state-restored', { detail: { mission: snapshot.mission } }));
 
         return true;
     }
@@ -171,6 +172,7 @@ class StateManager extends EventTarget {
 
         this.setMission(snapshot.mission);
         this.dispatchEvent(new CustomEvent('undo-stack-changed'));
+        this.dispatchEvent(new CustomEvent('state-restored', { detail: { mission: snapshot.mission } }));
 
         return true;
     }

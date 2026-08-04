@@ -513,7 +513,7 @@ class ObjectiveEditor {
 
       // Save to server
       console.log('[ObjectiveEditor] Saving mission to server...');
-      appState.saveSnapshot('Edit objective: ' + uniqueName);
+      window.takeSnapshot('[2D] Edit objective: ' + uniqueName);
       await api.saveMission(appState.get('mission'), `Edit objective: ${uniqueName}`);
       console.log('[ObjectiveEditor] Mission saved successfully');
 

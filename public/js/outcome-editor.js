@@ -560,7 +560,7 @@ class OutcomeEditor {
 
       // Save to server
       console.log('[OutcomeEditor] Saving mission to server...');
-      appState.saveSnapshot('Edit outcome: ' + uniqueName);
+      window.takeSnapshot('[2D] Edit outcome: ' + uniqueName);
       await api.saveMission(appState.get('mission'), `Edit outcome: ${uniqueName}`);
       console.log('[OutcomeEditor] Mission saved successfully');
 

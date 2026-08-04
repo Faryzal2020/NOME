@@ -390,6 +390,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         window.wasJustDraggingGizmo = false;
                     }, 200);
                     updateGizmos();
+                    if (typeof window.takeSnapshot === 'function') {
+                        window.takeSnapshot('[3D] Rotated ' + (window.selectedObjects.length === 1 ? window.selectedObjects[0].UniqueName : window.selectedObjects.length + ' objects'));
+                    }
                     markDirty();
                     if (window.selectedObjects.length === 1) {
                         showProperties(window.selectedObjects[0]);
@@ -455,6 +458,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         window.wasJustDraggingGizmo = false;
                     }, 200);
                     updateGizmos();
+                    if (typeof window.takeSnapshot === 'function') {
+                        window.takeSnapshot('[3D] Moved ' + (window.selectedObjects.length === 1 ? window.selectedObjects[0].UniqueName : window.selectedObjects.length + ' objects'));
+                    }
                     markDirty();
                     if (window.selectedObjects.length === 1) {
                         showProperties(window.selectedObjects[0]);
@@ -1595,6 +1601,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
         // Save changes
         function saveChanges() {
             if (!selectedObject) return;
+            
+            // Abort if not in single-selection view (the rotation pitch input doesn't exist in multi-selection)
+            if (!document.getElementById('prop-rot-pitch')) return;
 
             try {
                 // Get values from form (in degrees)
@@ -1640,6 +1649,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 // Show success message (Local update only)
                 // alert('Changes saved! Use the Export function to download the modified JSON.');
                 console.log("[UI] Object updated in local memory.");
+                if (typeof window.takeSnapshot === 'function') {
+                    window.takeSnapshot('[3D] Edited ' + selectedObject.UniqueName);
+                }
                 markDirty();
                 // Optional: Use a non-blocking toast or just log it. For now, removing alert to be seamless.
                 // If we want feedback:
@@ -1829,6 +1841,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
                 updateGizmos();
                 populateObjectList(sceneryObjects);
+                if (typeof window.takeSnapshot === 'function') {
+                    window.takeSnapshot('[3D] Deleted ' + targets.length + ' objects');
+                }
                 markDirty();
                 console.log("[UI] Multi-delete finished. Remaining object count:", sceneryObjects.length);
             });
@@ -1884,6 +1899,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             });
 
             populateObjectList(sceneryObjects);
+            if (typeof window.takeSnapshot === 'function') {
+                window.takeSnapshot('[3D] Duplicated ' + sources.length + ' objects');
+            }
             markDirty();
             console.log(`[UI] Duplicated ${sources.length} objects with Y+50 offset.`);
         }
@@ -1907,6 +1925,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         document.getElementById('properties-form').style.display = 'none';
                         document.getElementById('no-selection').style.display = 'block';
                         populateObjectList(sceneryObjects);
+                        if (typeof window.takeSnapshot === 'function') {
+                            window.takeSnapshot('[3D] Deleted ' + selectedObject.UniqueName);
+                        }
                         markDirty();
                         console.log("[UI] List repopulated. New count:", sceneryObjects.length);
                     } else {
@@ -1934,6 +1955,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         console.log("[UI] Grouping success:", updatedObj.UniqueName);
                         selectObject(updatedObj); // Refresh UI
                         populateObjectList(sceneryObjects);
+                        if (typeof window.takeSnapshot === 'function') {
+                            window.takeSnapshot('[3D] Added to group: ' + newGroup);
+                        }
                         markDirty();
                     } else {
                         console.error("[UI] Grouping failed.");
@@ -1956,6 +1980,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         console.log("[UI] Ungroup success:", updatedObj.UniqueName);
                         selectObject(updatedObj); // Refresh UI
                         populateObjectList(sceneryObjects);
+                        if (typeof window.takeSnapshot === 'function') {
+                            window.takeSnapshot('[3D] Removed from group');
+                        }
                         markDirty();
                     } else {
                         console.error("[UI] Ungroup failed.");
@@ -2031,6 +2058,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         document.getElementById('properties-form').style.display = 'none';
                         document.getElementById('no-selection').style.display = 'block';
                         populateObjectList(sceneryObjects);
+                        if (typeof window.takeSnapshot === 'function') {
+                            window.takeSnapshot('[3D] Deleted group: ' + parsed.groupName);
+                        }
                         markDirty();
                         console.log("[UI] List repopulated. New count:", sceneryObjects.length);
                         alert(`Deleted ${deletedCount} objects from group "${parsed.groupName}".`);
@@ -2766,3 +2796,48 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 }
             });
         }
+
+        // Listen for unified Undo/Redo state restores
+        window.addEventListener('load', () => {
+            if (window.appState) {
+                window.appState.addEventListener('state-restored', (e) => {
+                    if (e.detail && e.detail.mission && e.detail.mission.scenery) {
+                        if (!scene || !objectMeshes) return; // 3D viewer not fully initialized yet
+                        
+                        console.log("[3D Viewer] Restoring state from Undo/Redo...");
+                        sceneryObjects = e.detail.mission.scenery;
+                        window.sceneryObjects = sceneryObjects;
+                        
+                        // Remove all existing meshes
+                        Array.from(objectMeshes.values()).forEach(mesh => {
+                            scene.remove(mesh);
+                        });
+                        objectMeshes.clear();
+                        
+                        // Clear selection
+                        window.selectedObjects = [];
+                        window.selectedObject = null;
+                        
+                        // Recreate meshes
+                        sceneryObjects.forEach(obj => {
+                            const mesh = createObjectMesh(obj);
+                            if (mesh) {
+                                scene.add(mesh);
+                                objectMeshes.set(obj.UniqueName, mesh);
+                            }
+                        });
+                        
+                        // Update UI
+                        populateObjectList(sceneryObjects);
+                        const form = document.getElementById('properties-form');
+                        if (form) form.style.display = 'none';
+                        const noSel = document.getElementById('no-selection');
+                        if (noSel) noSel.style.display = 'block';
+                        
+                        updateGizmos();
+                        clearDirty();
+                        console.log(`[3D Viewer] Scene rebuilt. Total objects: ${sceneryObjects.length}`);
+                    }
+                });
+            }
+        });

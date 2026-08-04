@@ -219,6 +219,9 @@ function handleGroupExtenderArrowClick(clickedArrow) {
     window.updateDirectionalArrows();
 
     if (typeof window.markDirty === 'function') window.markDirty();
+    if (typeof window.takeSnapshot === 'function') {
+        window.takeSnapshot(`[3D] Extender: duplicated group "${newGroupName}" in direction ${direction}`);
+    }
 
     console.log(`[GroupExtender] Created ${newObjects.length} new objects in group "${newGroupName}"`);
 }
@@ -294,6 +297,9 @@ function handleExtenderArrowClick(clickedArrow) {
     window.updateDirectionalArrows();
 
     if (typeof window.markDirty === 'function') window.markDirty();
+    if (typeof window.takeSnapshot === 'function') {
+        window.takeSnapshot(`[3D] Extender: duplicated ${result.newObject.UniqueName} in direction ${direction}`);
+    }
 
     console.log(`Created ${result.newObject.UniqueName} in direction ${direction}`);
 }

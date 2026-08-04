@@ -30,6 +30,20 @@
 
     <!-- Action Buttons -->
     <div class="flex gap-2 items-center">
+        <!-- History Dropdown -->
+        <div class="relative group" id="history-dropdown-container">
+            <div class="bg-[var(--bg-input)] border border-[var(--border-dark)] rounded-md px-3 py-1 text-xs text-gray-400 cursor-help flex items-center min-w-[200px] max-w-[300px] h-full truncate select-none" id="history-latest-action">
+                No recent changes
+            </div>
+            
+            <div class="absolute top-full left-0 mt-1 w-64 bg-[var(--bg-panel)] border border-[var(--border-dark)] rounded-md shadow-lg hidden group-hover:block z-[100] max-h-64 overflow-y-auto" id="history-list-dropdown">
+                <div class="px-3 py-2 text-xs text-gray-500 italic border-b border-[var(--border-dark)]">History (Chronological)</div>
+                <ul id="history-list-ul" class="py-1">
+                    <li class="px-3 py-1.5 text-xs text-gray-400">Empty</li>
+                </ul>
+            </div>
+        </div>
+
         <button id="btn-undo" class="btn-secondary text-sm" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
         <button id="btn-redo" class="btn-secondary text-sm" title="Redo (Ctrl+Y)" disabled>↷ Redo</button>
         <button id="btn-save" class="btn-primary text-sm">💾 Save</button>
