@@ -16,15 +16,21 @@ if ! command -v node &> /dev/null; then
     exit 1
 fi
 
-# 2. Install dependencies
-echo "📦 Step 1: Installing/Updating dependencies..."
+# 2. Force pull latest code from Git
+echo "🔄 Step 1: Pulling latest code from Git..."
+CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "main")
+git fetch origin
+git reset --hard origin/"$CURRENT_BRANCH"
+
+# 3. Install dependencies
+echo "📦 Step 2: Installing/Updating dependencies..."
 npm install
 
-# 3. Build the frontend
-echo "🏗️  Step 2: Building the frontend (Vite)..."
+# 4. Build the frontend
+echo "🏗️  Step 3: Building the frontend (Vite)..."
 npm run build
 
-# 4. Start the server
-echo "🌐 Step 3: Starting the Express server..."
+# 5. Start the server
+echo "🌐 Step 4: Starting the Express server..."
 echo "----------------------------------------------------------"
 npm run server
