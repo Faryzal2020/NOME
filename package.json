@@ -1,0 +1,34 @@
+{
+  "name": "nuclear-option-mission-editor",
+  "version": "1.0.0",
+  "description": "Web-based mission editor for Nuclear Option with bulk operations and visual relationship management",
+  "main": "server.js",
+  "scripts": {
+    "build": "vite build",
+    "server": "node server.js",
+    "start": "npm run build && npm run server",
+    "dev": "concurrently \"vite build --watch\" \"nodemon server.js\""
+  },
+  "keywords": [
+    "nuclear-option",
+    "mission-editor",
+    "game-tools"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "three": "^0.128.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.2.2",
+    "@vitejs/plugin-react": "^6.0.1",
+    "autoprefixer": "^10.5.0",
+    "concurrently": "^9.2.1",
+    "nodemon": "^3.1.14",
+    "postcss": "^8.5.9",
+    "tailwindcss": "^4.2.2",
+    "vite": "^8.0.8",
+    "vite-plugin-html-inject": "^1.1.2"
+  }
+}

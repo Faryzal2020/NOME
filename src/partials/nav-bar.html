@@ -1,0 +1,37 @@
+<div id="mission-bar" class="top-nav-bar flex items-center justify-between px-4 py-2 h-[48px] shrink-0 z-50 select-none">
+    <div class="flex items-center gap-4">
+        <h1 class="text-lg font-bold text-text-accent whitespace-nowrap">Nuclear Option Editor</h1>
+        
+        <!-- Navigation Mode Switcher -->
+        <div class="flex items-center bg-[var(--bg-input)] p-0.5 rounded-md border border-[var(--border-dark)] ml-2">
+            <button @click="currentView = 'editor'" 
+                    :class="currentView === 'editor' ? 'active' : ''" 
+                    class="nav-mode-btn" 
+                    id="nav-btn-editor">
+                📋 2D Mission Editor
+            </button>
+            <button @click="currentView = 'viewer'; $nextTick(() => { window.onWindowResize && window.onWindowResize(); })" 
+                    :class="currentView === 'viewer' ? 'active' : ''" 
+                    class="nav-mode-btn" 
+                    id="nav-btn-viewer">
+                🌐 3D Scenery Viewer
+            </button>
+        </div>
+
+        <span class="text-gray-400 text-sm ml-2">Mission:</span>
+        <select id="mission-select" class="px-3 py-1 bg-[var(--bg-input)] border border-[var(--border-dark)] rounded-md text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--accent-primary)] min-w-64">
+            <option value="">Loading missions...</option>
+        </select>
+        <!-- Secondary selector ID alias for scenery viewer script -->
+        <select id="mission-dropdown" class="hidden">
+            <option value="">Loading missions...</option>
+        </select>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="flex gap-2 items-center">
+        <button id="btn-undo" class="btn-secondary text-sm" title="Undo (Ctrl+Z)" disabled>↶ Undo</button>
+        <button id="btn-redo" class="btn-secondary text-sm" title="Redo (Ctrl+Y)" disabled>↷ Redo</button>
+        <button id="btn-save" class="btn-primary text-sm">💾 Save</button>
+    </div>
+</div>

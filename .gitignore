@@ -1,0 +1,8 @@
+backup
+docs
+outdated
+node_modules
+.env
+.agent
+prefab
+config.json

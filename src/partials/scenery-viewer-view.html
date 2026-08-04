@@ -1,0 +1,136 @@
+<!-- Main 3D Scenery Viewer Layout -->
+<div id="loading" class="loading">
+    <div class="loading-spinner"></div>
+    <div class="loading-text text-[var(--text-accent)] font-semibold text-sm">Loading Mission Data...</div>
+</div>
+
+<div id="container" class="w-full h-full flex flex-row overflow-hidden relative">
+    <!-- Left Panel: Object List -->
+    <div id="left-panel">
+        <div id="panel-header">
+            <h1>Scenery Objects</h1>
+            <div id="search-container">
+                <input type="text" id="search-input" placeholder="Search objects...">
+                <span id="search-icon">🔍</span>
+            </div>
+            <div id="stats">
+                <span id="total-count">Total: 0</span>
+                <span id="filtered-count">Shown: 0</span>
+            </div>
+        </div>
+        <div id="object-list" class="p-3"></div>
+    </div>
+
+    <!-- Center: 3D Viewport -->
+    <div id="viewport">
+        <div id="canvas-container"></div>
+
+        <div id="viewport-overlay">
+            <h3>Viewport Info</h3>
+            <div id="viewport-info" class="space-y-1 text-[var(--text-secondary)]">
+                <div>Camera: Free</div>
+                <div>Objects Loaded: <span id="objects-loaded" class="text-[var(--text-accent)] font-semibold">0</span></div>
+                <div>World Bounds: 100km × 20km × 100km</div>
+            </div>
+        </div>
+
+        <div id="tools-bar">
+            <button class="tool-btn" title="Select Tool" data-tool="select">📍</button>
+            <button class="tool-btn" title="Move Tool" data-tool="move">✋</button>
+            <button class="tool-btn" title="Rotate Tool" data-tool="rotate">🔄</button>
+            <button class="tool-btn" title="Extender Tool" data-tool="extender">🔗</button>
+            <button class="tool-btn" title="Group Extender Tool" data-tool="groupextender">🔗🔗</button>
+            <button class="tool-btn" title="Platform Circle Generator" data-tool="circle-generator">⭕</button>
+            <button class="tool-btn" title="Grid Toggle" data-tool="grid">⊞</button>
+            <button class="tool-btn" title="Reset Camera" data-tool="reset">🎯</button>
+            <button class="tool-btn" title="Export View" data-tool="export">💾</button>
+        </div>
+
+        <!-- Export View Hint Popup -->
+        <div id="export-hint-popup" class="export-hint-popup" style="display: none;">
+            <div class="export-hint-arrow"></div>
+            <div class="export-hint-header">
+                <span class="export-hint-icon">💡</span>
+                <span class="export-hint-title">Save Changes</span>
+            </div>
+            <div class="export-hint-body">
+                Don't forget to click <strong>Export View</strong> (💾) to save your mission changes to the file!
+            </div>
+            <div class="export-hint-actions">
+                <button id="btn-export-hint-disable-all" class="hint-btn hint-btn-danger" title="Disable all hint popups permanently">Disable Popup</button>
+                <button id="btn-export-hint-iknow" class="hint-btn hint-btn-secondary" title="Disable this hint popup permanently">I know</button>
+                <button id="btn-export-hint-ok" class="hint-btn hint-btn-primary" title="Close popup">Ok</button>
+            </div>
+        </div>
+
+        <button id="settings-btn" title="Settings">⚙️</button>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Settings</h2>
+                <button class="modal-close" onclick="closeSettingsModal()">×</button>
+            </div>
+            <div class="modal-body space-y-4">
+                <div id="settings-message-container"></div>
+                <div class="property-group">
+                    <h3>Mission File Path</h3>
+                    <div class="property-field">
+                        <label class="property-label">Current Path:</label>
+                        <div id="current-path-display" class="p-2 bg-[var(--bg-input)] border border-[var(--border-dark)] rounded text-xs text-[var(--text-muted)] break-all font-mono">Loading...</div>
+                    </div>
+                    <div class="property-field">
+                        <label class="property-label" for="new-mission-path">New Path:</label>
+                        <input type="text" id="new-mission-path" class="property-input"
+                            placeholder="Enter full path to mission file...">
+                        <small class="text-[var(--text-muted)] text-[11px] block mt-1">
+                            Example: C:\Users\...\Missions\YourMission\YourMission.JSON
+                        </small>
+                    </div>
+                </div>
+                <div class="property-group">
+                    <h3>Mission Selection</h3>
+                    <div class="property-field">
+                        <label class="property-label" for="settings-mission-dropdown">Select Mission:</label>
+                        <select id="settings-mission-dropdown" class="property-input">
+                            <option value="">Loading missions...</option>
+                        </select>
+                    </div>
+                    <button class="save-btn mt-2" onclick="loadSelectedMissionFromSettings()">Load Selected Mission</button>
+                </div>
+                <div class="property-group pt-3 border-t border-[var(--border-dark)]">
+                    <h3>Mission Folder Path</h3>
+                    <p class="text-xs text-[var(--text-secondary)]">Current Path: <br><span id="current-path" class="text-[11px] text-[var(--text-muted)] break-all font-mono">-</span></p>
+
+                    <div class="mt-3 space-y-2">
+                        <p class="text-xs font-semibold text-[var(--text-primary)]">Manual Path Change</p>
+                        <p class="text-[11px] text-[var(--text-muted)]">Warning: Changing the folder path will reload the mission data from that directory.</p>
+                        <input type="text" id="mission-path" placeholder="C:\Path\To\Missions" class="property-input">
+                        <button id="btn-change-path" class="btn-secondary w-full" onclick="applyFolderFolderPath()">Apply New Folder Path</button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn modal-btn-secondary" onclick="closeSettingsModal()">Cancel</button>
+                <button class="modal-btn modal-btn-primary" onclick="updateMissionPath()">Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Panel: Properties -->
+    <div id="right-panel">
+        <div id="properties-header">
+            <h2>Properties</h2>
+        </div>
+        <div id="properties-content">
+            <div id="no-selection" class="text-center py-8 text-[var(--text-muted)] text-sm">
+                <p>Select an object from the list to view and edit its properties.</p>
+            </div>
+            <div id="properties-form" style="display: none;">
+                <!-- Properties will be populated dynamically -->
+            </div>
+        </div>
+    </div>
+</div>

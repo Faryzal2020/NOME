@@ -1,0 +1,411 @@
+<!-- Main Mission Editor Layout -->
+<div class="flex flex-1 overflow-hidden h-full w-full">
+    <!-- Sidebar -->
+    <div class="sidebar w-64 flex flex-col">
+        <!-- Navigation -->
+        <div class="flex flex-col p-4 gap-2">
+            <button class="tab-button tab-active" data-tab="entities">
+                📦 Entities
+            </button>
+            <button class="tab-button" data-tab="objectives">
+                🎯 Objectives
+            </button>
+            <button class="tab-button" data-tab="outcomes">
+                ⚡ Outcomes
+            </button>
+            <button class="tab-button" data-tab="graph">
+                🔗 Relationships
+            </button>
+            <button class="tab-button" data-tab="validator">
+                ✅ Validator
+            </button>
+        </div>
+
+        <!-- Stats -->
+        <div id="stats-panel" class="p-4 border-t border-gray-700 text-sm">
+            <div class="mb-2 font-semibold text-text-accent">Mission Stats</div>
+            <div class="space-y-1 text-text-secondary">
+                <div>Aircraft: <span id="stat-aircraft">0</span></div>
+                <div>Vehicles: <span id="stat-vehicles">0</span></div>
+                <div>Ships: <span id="stat-ships">0</span></div>
+                <div>Buildings: <span id="stat-buildings">0</span></div>
+                <div>Objectives: <span id="stat-objectives">0</span></div>
+                <div>Outcomes: <span id="stat-outcomes">0</span></div>
+            </div>
+        </div>
+
+        <!-- Backups -->
+        <div class="p-4 border-t border-gray-700 flex-1 overflow-hidden flex flex-col">
+            <div class="mb-2 font-semibold text-text-accent">Backups</div>
+            <div id="backup-list" class="flex-1 overflow-y-auto text-sm text-text-secondary">
+                <!-- Backups populated dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Workspace -->
+    <div class="workspace flex-1 flex flex-col overflow-hidden">
+        <!-- Tab Content: Entities -->
+        <div id="tab-entities" class="tab-content flex-1 flex flex-col overflow-hidden">
+            <!-- Search and Filters -->
+            <div class="p-4 bg-[var(--bg-panel)] border-b border-[var(--border-dark)] flex flex-col gap-3">
+                <div class="flex gap-3 items-center">
+                    <input type="text" id="entity-search" placeholder="Search entities..." class="flex-1">
+                    <button id="btn-clear-search" class="btn-secondary px-3 py-2">Clear</button>
+                </div>
+                <div class="flex gap-3 flex-wrap">
+                    <select id="filter-category" class="flex-1">
+                        <option value="">All Categories</option>
+                        <option value="aircraft">Aircraft</option>
+                        <option value="vehicles">Vehicles</option>
+                        <option value="ships">Ships</option>
+                        <option value="buildings">Buildings</option>
+                        <option value="scenery">Scenery</option>
+                    </select>
+                    <select id="filter-faction" class="flex-1">
+                        <option value="">All Factions</option>
+                        <option value="Boscali">Boscali</option>
+                        <option value="Primeva">Primeva</option>
+                        <option value="">Neutral</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Selection Bar -->
+            <div class="px-4 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-dark)] flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <span id="entity-count" class="text-sm text-text-secondary font-medium">0 entities</span>
+                    <span id="selected-count" class="text-sm font-semibold text-[var(--text-accent)]"></span>
+                </div>
+                <div class="flex gap-2">
+                    <button id="btn-select-all" class="btn-secondary text-sm">Select All</button>
+                    <button id="btn-clear-selection" class="btn-secondary text-sm">Clear</button>
+                    <button id="btn-assign-to" class="btn-primary text-sm" disabled>Assign To ▼</button>
+                    <button id="btn-edit-entities" class="btn-primary text-sm" disabled>Edit Selected</button>
+                </div>
+            </div>
+
+            <!-- Entity List -->
+            <div id="entity-list" class="flex-1 overflow-auto">
+                <div id="entity-list-content" class="p-4">
+                    <!-- Entities will be rendered here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab Content: Objectives -->
+        <div id="tab-objectives" class="tab-content hidden flex-1 p-4 overflow-auto">
+            <div class="mb-4">
+                <button id="btn-new-objective" class="btn-primary">+ New Objective</button>
+            </div>
+            <div id="objectives-list">
+                <!-- Objectives will be rendered here -->
+            </div>
+        </div>
+
+        <!-- Tab Content: Outcomes -->
+        <div id="tab-outcomes" class="tab-content hidden flex-1 p-4 overflow-auto">
+            <div class="mb-4">
+                <button id="btn-new-outcome" class="btn-primary">+ New Outcome</button>
+            </div>
+            <div id="outcomes-list">
+                <!-- Outcomes will be rendered here -->
+            </div>
+        </div>
+
+        <!-- Tab Content: Relationships Graph -->
+        <div id="tab-graph" class="tab-content hidden flex-1 flex overflow-hidden">
+            <!-- Controls Sidebar -->
+            <div class="w-64 bg-bg-secondary border-r border-gray-700 p-4 flex flex-col gap-4">
+                <h3 class="font-bold text-lg">Graph Controls</h3>
+
+                <div>
+                    <label class="block text-sm mb-1">Search</label>
+                    <input type="text" id="graph-search" placeholder="Find node...">
+                </div>
+
+                <div>
+                    <label class="flex items-center gap-2 text-sm cursor-pointer">
+                        <input type="checkbox" id="graph-toggle-orphaned" checked class="w-4 h-4">
+                        <span>Show orphaned outcomes</span>
+                    </label>
+                </div>
+
+                <div class="flex-1 border-t border-gray-700 pt-4">
+                    <div id="graph-info-panel" class="text-sm">
+                        <!-- Stats will be populated here -->
+                    </div>
+                </div>
+
+                <div class="border-t border-gray-700 pt-4">
+                    <div class="font-semibold mb-2 text-sm">Legend</div>
+                    <div class="space-y-2 text-xs">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 rounded-full" style="background-color: #4caf50;"></div>
+                            <span>Objective</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 rounded-full" style="background-color: #2196f3;"></div>
+                            <span>Outcome</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-0.5 bg-gray-600"></div>
+                            <span>Triggers</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-0.5 bg-gray-500"></div>
+                            <span>Starts</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-xs text-text-secondary border-t border-gray-700 pt-4">
+                    <div class="mb-1">• Click to highlight</div>
+                    <div class="mb-1">• Double-click to edit</div>
+                    <div class="mb-1">• Drag to reposition</div>
+                    <div>• Scroll to zoom</div>
+                </div>
+            </div>
+
+            <!-- Graph Container -->
+            <div id="relationship-graph" class="flex-1 bg-bg-primary">
+                <!-- D3.js graph will be rendered here -->
+            </div>
+        </div>
+
+        <!-- Tab Content: Validator -->
+        <div id="tab-validator" class="tab-content hidden flex-1 flex flex-col overflow-hidden">
+            <div class="p-4 bg-bg-secondary border-b border-gray-700 flex justify-between items-center">
+                <div>
+                    <h2 class="text-xl font-bold">Mission Validator</h2>
+                    <p class="text-text-secondary text-sm">Run validation to check for duplicate names, broken references, and orphaned outcomes.</p>
+                </div>
+                <div class="flex gap-2">
+                    <button id="btn-fix-duplicates" class="btn-primary flex items-center hidden" style="background-color: #ff9800;">
+                        🔧 Auto-Fix Duplicates
+                    </button>
+                    <button id="btn-run-validation" class="btn-primary flex items-center">
+                        ▶ Run Validation
+                    </button>
+                </div>
+            </div>
+            <div id="validation-results" class="flex-1 overflow-y-auto p-4 bg-bg-primary">
+                <div class="text-text-secondary text-center py-8">
+                    Click "Run Validation" to scan the mission file.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modals for Mission Editor -->
+<div id="loading-modal" class="modal">
+    <div class="flex flex-col items-center gap-4">
+        <div class="loading-spinner"></div>
+        <div class="text-text-primary">Loading mission...</div>
+    </div>
+</div>
+
+<div id="bulk-assign-modal" class="modal">
+    <div class="modal-content">
+        <h2 class="text-xl font-bold mb-4">Bulk Assign Entities</h2>
+        <div class="mb-4">
+            <p class="text-text-secondary mb-2">
+                Assigning <span id="bulk-assign-count" class="text-text-accent font-bold">0</span> entities
+            </p>
+        </div>
+        <div class="mb-4">
+            <label class="block mb-2">Assign to:</label>
+            <select id="bulk-assign-type" class="w-full px-3 py-2 bg-bg-tertiary border border-gray-600 rounded">
+                <option value="objective">Objective</option>
+                <option value="outcome">Outcome</option>
+            </select>
+        </div>
+        <div class="mb-4">
+            <label class="block mb-2">Select target:</label>
+            <select id="bulk-assign-target" class="w-full px-3 py-2 bg-bg-tertiary border border-gray-600 rounded">
+                <!-- Options populated dynamically -->
+            </select>
+        </div>
+        <div id="complete-order-section" class="mb-4">
+            <label class="block mb-2">Complete Order:</label>
+            <select id="bulk-assign-order" class="w-full px-3 py-2 bg-bg-tertiary border border-gray-600 rounded">
+                <option value="0">Complete ANY</option>
+                <option value="1">Complete ALL</option>
+                <option value="2">Complete IN ORDER</option>
+            </select>
+        </div>
+        <div class="flex gap-2 justify-end">
+            <button id="btn-bulk-assign-cancel" class="btn-secondary">Cancel</button>
+            <button id="btn-bulk-assign-confirm" class="btn-primary">Assign</button>
+        </div>
+    </div>
+</div>
+
+<div id="entity-assign-modal" class="modal">
+    <div class="modal-content max-h-[80vh] overflow-hidden flex flex-col">
+        <h2 class="text-xl font-bold mb-4">Assign Units/Buildings to Objective</h2>
+
+        <div class="mb-4">
+            <div class="flex gap-2 mb-2">
+                <input type="text" id="entity-assign-search" placeholder="Search..."
+                    class="flex-1 px-3 py-2 bg-bg-tertiary border border-gray-600 rounded text-text-primary">
+            </div>
+            <div class="flex gap-2">
+                <select id="entity-assign-category" class="flex-1 px-3 py-1 bg-bg-tertiary border border-gray-600 rounded text-text-primary">
+                    <option value="">All Categories</option>
+                    <option value="aircraft">Aircraft</option>
+                    <option value="vehicles">Vehicles</option>
+                    <option value="ships">Ships</option>
+                    <option value="buildings">Buildings</option>
+                </select>
+                <select id="entity-assign-faction" class="flex-1 px-3 py-1 bg-bg-tertiary border border-gray-600 rounded text-text-primary">
+                    <option value="">All Factions</option>
+                    <option value="Boscali">Boscali</option>
+                    <option value="Primeva">Primeva</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="entity-assign-list" class="flex-1 overflow-y-auto mb-4 border border-gray-700 rounded p-2" style="max-height: 400px;">
+            <!-- Entities populated dynamically -->
+        </div>
+
+        <div class="flex gap-2 justify-between">
+            <button id="btn-entity-assign-select-all" class="btn-secondary">Select All</button>
+            <div class="flex gap-2">
+                <button id="btn-entity-assign-cancel" class="btn-secondary">Cancel</button>
+                <button id="btn-entity-assign-confirm" class="btn-primary">Add Selected</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="outcome-assign-modal" class="modal">
+    <div class="modal-content max-h-[80vh] overflow-hidden flex flex-col">
+        <h2 class="text-xl font-bold mb-4">Assign Outcomes to Objective</h2>
+
+        <div class="mb-4">
+            <input type="text" id="outcome-assign-search" placeholder="Search outcomes..."
+                class="w-full px-3 py-2 bg-bg-tertiary border border-gray-600 rounded text-text-primary">
+        </div>
+
+        <div id="outcome-assign-list" class="flex-1 overflow-y-auto mb-4 border border-gray-700 rounded p-2" style="max-height: 400px;">
+            <!-- Outcomes populated dynamically -->
+        </div>
+
+        <div class="flex gap-2 justify-end">
+            <button id="btn-outcome-assign-cancel" class="btn-secondary">Cancel</button>
+            <button id="btn-outcome-assign-confirm" class="btn-primary">Add Selected</button>
+        </div>
+    </div>
+</div>
+
+<div id="entity-editor-modal" class="modal">
+    <div class="modal-content">
+        <h2 class="text-xl font-bold mb-4">Edit Selected Entities</h2>
+        <div class="mb-2 text-sm text-text-secondary">
+            Editing <span id="entity-edit-count" class="text-text-accent font-bold">0</span> entities
+        </div>
+
+        <div class="mb-4 border-b border-gray-700 pb-4">
+            <label class="flex items-center gap-2 mb-2">
+                <input type="checkbox" id="entity-edit-rename" class="w-4 h-4">
+                <span class="font-semibold">Rename entities</span>
+            </label>
+            <div id="entity-rename-section" class="ml-6 space-y-2" style="display: none;">
+                <div>
+                    <label class="block text-sm mb-1">Base Name</label>
+                    <input type="text" id="entity-base-name" placeholder="e.g., Unit"
+                        class="w-full px-3 py-2 bg-bg-tertiary border border-gray-600 rounded text-text-primary">
+                </div>
+                <div>
+                    <label class="block text-sm mb-1">Starting Number</label>
+                    <input type="number" id="entity-start-number" value="1" min="1"
+                        class="w-full px-3 py-2 bg-bg-tertiary border border-gray-600 rounded text-text-primary">
+                </div>
+                <div class="text-xs text-text-secondary">
+                    Will generate: BaseName_1, BaseName_2, BaseName_3, etc.
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-4 border-b border-gray-700 pb-4">
+            <label class="flex items-center gap-2 mb-2">
+                <input type="checkbox" id="entity-edit-faction" class="w-4 h-4">
+                <span class="font-semibold">Change Faction</span>
+            </label>
+            <div id="entity-faction-section" class="ml-6 mt-2" style="display: none;">
+                <select id="entity-faction-value" class="w-full px-3 py-2 bg-bg-tertiary border border-gray-600 rounded text-text-primary">
+                    <option value="Boscali">Boscali (BDF)</option>
+                    <option value="Primeva">Primeva (PALA)</option>
+                    <option value="Neutral">Neutral</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="mb-4">
+            <label class="flex items-center gap-2">
+                <input type="checkbox" id="entity-edit-holdposition" class="w-4 h-4">
+                <span class="font-semibold">Change Hold Position</span>
+                <span id="holdposition-applicable-count" class="text-text-secondary text-xs">(0 applicable)</span>
+            </label>
+            <div id="entity-holdposition-section" class="mt-4 p-3 bg-bg-tertiary rounded border border-gray-700" style="display: none;">
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" id="entity-holdposition-value" class="w-4 h-4">
+                    <label for="entity-holdposition-value" class="text-sm font-medium">Hold Position</label>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" id="entity-edit-rotation" class="w-4 h-4">
+                    <span class="font-semibold">Change Rotation</span>
+                </label>
+                <div id="entity-rotation-section" class="mt-4 p-3 bg-bg-tertiary rounded border border-gray-700" style="display: none;">
+                    <div class="text-sm font-medium mb-2 text-text-accent">Rotation (Euler Angles)</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-xs text-text-secondary mb-1">Pitch</label>
+                            <input type="number" id="entity-rot-pitch" step="0.1" value="0" class="w-full px-2 py-1 bg-bg-secondary border border-gray-600 rounded text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-text-secondary mb-1">Yaw</label>
+                            <input type="number" id="entity-rot-yaw" step="0.1" value="0" class="w-full px-2 py-1 bg-bg-secondary border border-gray-600 rounded text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-text-secondary mb-1">Roll</label>
+                            <input type="number" id="entity-rot-roll" step="0.1" value="0" class="w-full px-2 py-1 bg-bg-secondary border border-gray-600 rounded text-sm">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex gap-2 justify-end border-t border-gray-700 pt-4">
+            <button id="btn-entity-edit-cancel" class="btn-secondary">Cancel</button>
+            <button id="btn-entity-edit-apply" class="btn-primary">Apply Changes</button>
+        </div>
+    </div>
+</div>
+
+<div id="objective-select-modal" class="modal">
+    <div class="modal-content max-h-[80vh] overflow-hidden flex flex-col">
+        <h2 class="text-xl font-bold mb-4">Select Objectives</h2>
+        <input type="hidden" id="objective-select-mode" value="multi">
+        <input type="hidden" id="entity-assign-type" value="targets">
+
+        <div class="mb-4">
+            <input type="text" id="objective-select-search" placeholder="Search objectives..." class="w-full px-3 py-2 bg-bg-tertiary border border-gray-600 rounded text-text-primary">
+        </div>
+
+        <div id="objective-select-list" class="flex-1 overflow-y-auto mb-4 border border-gray-700 rounded p-2" style="max-height: 400px;">
+            <!-- Objectives populated dynamically -->
+        </div>
+
+        <div class="flex gap-2 justify-end">
+            <button id="btn-objective-select-cancel" class="btn-secondary">Cancel</button>
+            <button id="btn-objective-select-confirm" class="btn-primary">Add Selected</button>
+        </div>
+    </div>
+</div>
