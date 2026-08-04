@@ -26,7 +26,7 @@ Want to run this on your own PC? Here is waht you need to do:
 
 1. **Download the code:** Clone the repository or download the ZIP file.
    ```bash
-   git clone git@github.com:Faryzal2020/NOME.git
+   git clone https://github.com/Faryzal2020/NOME.git
    ```
 2. **Install Node.js:** Make sure you have Node.js installed on your machine.
 3. **Install dependencies:** Open a terminal in the project folder and run:
@@ -39,3 +39,6 @@ Want to run this on your own PC? Here is waht you need to do:
    ```
    *(Alternatively, you can just double-click the `start_server.bat` file if you are on Windows).*
 5. **Open your browser:** The console will spit out a local web address (like `http://localhost:3000` or similar). Just open that link to start editing.
+
+## Donation
+If you think this tool is cool and helpful, and if you care enough you can support my work by donating a bit to my [ko-fi](https://ko-fi.com/faryzal2020).
