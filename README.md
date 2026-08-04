@@ -12,7 +12,7 @@ A web-based custom mission editor and 3D scenery viewer for the game Nuclear Opt
 - **Scenery Objects Generation:** Experimental tools to help move, rotate, group, and extend structural objects to build massive custom structures. Currently we only support Flat platform, 50D Pillar, and Large Platform.
 - **Objective and Outcome editor:** Easily edit objectives and outcomes, including but not limited to selecting certain units or groups with search and filter features. Very helpful if you want to select all Dynamo ships with certain names to be assigned to a `Spawn Unit` Outcome, for example.
 
-**Note**: It is recommended to use the tool while opening the mission in the game to see the generated objects, because in our 3D tool we haven't show the terrain or units yet.
+**Note**: It is recommended to use the tool while opening the mission in the game to see the generated objects, because in our 3D tool we haven't show the terrain or units yet. And "Create new Object" is not ready yet, you have to initialize the structures from in-game editor first.
 
 ## State of the Project
 
@@ -26,7 +26,7 @@ Want to run this on your own PC? Here is waht you need to do:
 
 1. **Download the code:** Clone the repository or download the ZIP file.
    ```bash
-   git clone <repo-url>
+   git clone git@github.com:Faryzal2020/NOME.git
    ```
 2. **Install Node.js:** Make sure you have Node.js installed on your machine.
 3. **Install dependencies:** Open a terminal in the project folder and run:
