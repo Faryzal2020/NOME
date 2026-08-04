@@ -836,6 +836,14 @@ function createSavePrefabModalHTML() {
     `;
     document.body.insertAdjacentHTML('beforeend', modalHTML);
 
+    // Ensure shared modal styles are injected
+    if (!document.getElementById('rename-group-modal-styles') && typeof window.createRenameGroupModalHTML === 'function') {
+        // Just calling it briefly to inject styles and its own HTML, but we keep it hidden.
+        window.createRenameGroupModalHTML();
+        // Since createRenameGroupModalHTML inserts HTML and styles, if it hasn't been called, we call it here.
+        // It creates a hidden modal #rename-group-modal, which is fine.
+    }
+
     // Escape key listener for prefab modal
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && document.getElementById('save-prefab-modal')?.style.display === 'flex') {

@@ -56,6 +56,8 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
         window.updatePropertiesFormLive = updatePropertiesFormLive;
         window.handleDeleteSelectedObjects = handleDeleteSelectedObjects;
         window.handleDuplicateSelectedObjects = handleDuplicateSelectedObjects;
+        window.handleMultiLocationChange = handleMultiLocationChange;
+        window.handleMultiRotationChange = handleMultiRotationChange;
         window.saveChanges = saveChanges;
         window.saveMissionToServer = saveMissionToServer;
 
@@ -549,6 +551,17 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
             // Update raycaster
             raycaster.setFromCamera(mouse, camera);
+
+            // Handle placement mode ghost movement
+            if (window.placementMode && window.ghostGroup && window.placementPlane) {
+                const intersectPoint = new THREE.Vector3();
+                raycaster.ray.intersectPlane(window.placementPlane, intersectPoint);
+                if (intersectPoint) {
+                    window.ghostGroup.position.copy(intersectPoint);
+                }
+                return;
+            }
+
             const selectableMeshes = Array.from(objectMeshes.values());
             const intersects = raycaster.intersectObjects(selectableMeshes, true);
 
@@ -603,6 +616,18 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 }
             }
         }
+
+        window.handlePlacementClick = function() {
+            if (window.placementMode && window.selectedLibraryItem && window.ghostGroup && window.placementPlane) {
+                const intersectPoint = new THREE.Vector3();
+                const hit = raycaster.ray.intersectPlane(window.placementPlane, intersectPoint);
+                if (hit) {
+                    window.placeLibraryItem(window.selectedLibraryItem, intersectPoint);
+                    return true;
+                }
+            }
+            return false;
+        };
 
         function onWindowResize() {
             const container = document.getElementById('canvas-container');
@@ -1052,6 +1077,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             if (!obj) {
                 window.selectedObjects = [];
                 window.selectedObject = null;
+            } else if (Array.isArray(obj)) {
+                window.selectedObjects = [...obj];
+                window.selectedObject = obj[0] || null;
             } else if (addMulti) {
                 const idx = window.selectedObjects.findIndex(o => o.UniqueName === obj.UniqueName);
                 if (idx !== -1) {
@@ -1117,6 +1145,13 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             }
         };
 
+        function getShortestAngleDelta(targetDeg, currentDeg) {
+            let delta = targetDeg - currentDeg;
+            while (delta > 180) delta -= 360;
+            while (delta < -180) delta += 360;
+            return delta;
+        }
+
         function showMultiProperties(objects) {
             const noSel = document.getElementById('no-selection');
             if (noSel) noSel.style.display = 'none';
@@ -1166,6 +1201,25 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         </div>
                     </div>
                     <button class="save-btn text-xs py-1.5 mt-2 w-full" style="background: #2196F3;" onclick="handleMultiLocationChange()">Update Location (Memory)</button>
+                </div>
+
+                <div class="property-group">
+                    <h3>Group Rotation (Euler)</h3>
+                    <div class="grid grid-cols-3 gap-2 mb-2">
+                        <div class="property-field !mb-0">
+                            <label class="property-label text-[10px]">Roll</label>
+                            <input type="number" step="0.1" class="property-input px-2 py-1 text-xs" id="prop-rot-roll" value="0.0" data-prev-val="0" onchange="handleMultiRotationChange()" onkeydown="if(event.key==='Enter'){handleMultiRotationChange();this.blur();}">
+                        </div>
+                        <div class="property-field !mb-0">
+                            <label class="property-label text-[10px]">Pitch</label>
+                            <input type="number" step="0.1" class="property-input px-2 py-1 text-xs" id="prop-rot-pitch" value="0.0" data-prev-val="0" onchange="handleMultiRotationChange()" onkeydown="if(event.key==='Enter'){handleMultiRotationChange();this.blur();}">
+                        </div>
+                        <div class="property-field !mb-0">
+                            <label class="property-label text-[10px]">Yaw</label>
+                            <input type="number" step="0.1" class="property-input px-2 py-1 text-xs" id="prop-rot-yaw" value="0.0" data-prev-val="0" onchange="handleMultiRotationChange()" onkeydown="if(event.key==='Enter'){handleMultiRotationChange();this.blur();}">
+                        </div>
+                    </div>
+                    <button class="save-btn text-xs py-1.5 w-full" style="background: #9b59b6;" onclick="handleMultiRotationChange()">Rotate Group (Memory)</button>
                 </div>
 
                 <div class="property-group">
@@ -1228,6 +1282,10 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 }
             });
 
+            if (typeof window.takeSnapshot === 'function') {
+                window.takeSnapshot(`[3D] Updated Location (${window.selectedObjects.length} objects)`);
+            }
+
             if (typeof window.updateGizmos === 'function') {
                 window.updateGizmos();
             }
@@ -1257,6 +1315,120 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             }
         }
         window.handleMultiLocationChange = handleMultiLocationChange;
+
+        function handleMultiRotationChange() {
+            if (!Array.isArray(window.selectedObjects) || window.selectedObjects.length === 0) return;
+
+            const inputRoll = document.getElementById('prop-rot-roll');
+            const inputPitch = document.getElementById('prop-rot-pitch');
+            const inputYaw = document.getElementById('prop-rot-yaw');
+
+            if (!inputRoll || !inputPitch || !inputYaw) return;
+
+            const newRoll = parseFloat(inputRoll.value);
+            const newPitch = parseFloat(inputPitch.value);
+            const newYaw = parseFloat(inputYaw.value);
+
+            const prevRoll = parseFloat(inputRoll.dataset ? inputRoll.dataset.prevVal : (inputRoll.getAttribute('data-prev-val') || '0'));
+            const prevPitch = parseFloat(inputPitch.dataset ? inputPitch.dataset.prevVal : (inputPitch.getAttribute('data-prev-val') || '0'));
+            const prevYaw = parseFloat(inputYaw.dataset ? inputYaw.dataset.prevVal : (inputYaw.getAttribute('data-prev-val') || '0'));
+
+            if (isNaN(newRoll) || isNaN(newPitch) || isNaN(newYaw)) return;
+
+            const deltaRoll = getShortestAngleDelta(newRoll, prevRoll);
+            const deltaPitch = getShortestAngleDelta(newPitch, prevPitch);
+            const deltaYaw = getShortestAngleDelta(newYaw, prevYaw);
+
+            if (Math.abs(deltaRoll) < 0.0001 && Math.abs(deltaPitch) < 0.0001 && Math.abs(deltaYaw) < 0.0001) return;
+
+            // Group center in Unity coordinates
+            let sumX = 0, sumY = 0, sumZ = 0;
+            window.selectedObjects.forEach(obj => {
+                sumX += obj.globalPosition.x;
+                sumY += obj.globalPosition.y;
+                sumZ += obj.globalPosition.z;
+            });
+            const rawAvgX = sumX / window.selectedObjects.length;
+            const rawAvgY = sumY / window.selectedObjects.length;
+            const rawAvgZ = sumZ / window.selectedObjects.length;
+
+            const pivotCenter = new THREE.Vector3(-rawAvgX, rawAvgY, rawAvgZ);
+
+            // Unity delta quaternion
+            const deltaQuatUnity = eulerToQuaternion(deltaPitch, deltaYaw, deltaRoll);
+            // Convert to Three.js space
+            const Q_pivot = new THREE.Quaternion(
+                deltaQuatUnity.x,
+                -deltaQuatUnity.y,
+                -deltaQuatUnity.z,
+                deltaQuatUnity.w
+            );
+
+            window.selectedObjects.forEach(obj => {
+                const mesh = window.objectMeshes ? window.objectMeshes.get(obj.UniqueName) : null;
+                const currentMeshPos = mesh ? mesh.position.clone() : new THREE.Vector3(-obj.globalPosition.x, obj.globalPosition.y, obj.globalPosition.z);
+                const currentThreeQuat = mesh ? mesh.quaternion.clone() : new THREE.Quaternion(obj.rotation.x, -obj.rotation.y, -obj.rotation.z, obj.rotation.w);
+
+                // 1. Pivot relative position around group center
+                const relPos = currentMeshPos.clone().sub(pivotCenter);
+                const newRelPos = relPos.applyQuaternion(Q_pivot);
+                const newMeshPos = pivotCenter.clone().add(newRelPos);
+
+                // 2. Rotate orientation quaternion
+                const newThreeQuat = Q_pivot.clone().multiply(currentThreeQuat);
+
+                // 3. Update obj data
+                obj.globalPosition.x = -newMeshPos.x;
+                obj.globalPosition.y = newMeshPos.y;
+                obj.globalPosition.z = newMeshPos.z;
+
+                obj.rotation = {
+                    x: newThreeQuat.x,
+                    y: -newThreeQuat.y,
+                    z: -newThreeQuat.z,
+                    w: newThreeQuat.w
+                };
+
+                // 4. Update 3D mesh
+                if (mesh) {
+                    mesh.position.copy(newMeshPos);
+                    mesh.quaternion.copy(newThreeQuat);
+                }
+            });
+
+            if (typeof window.takeSnapshot === 'function') {
+                window.takeSnapshot(`[3D] Rotated ${window.selectedObjects.length} objects (Multi)`);
+            }
+
+            if (typeof window.updateGizmos === 'function') {
+                window.updateGizmos();
+            }
+
+            markDirty();
+
+            if (typeof window.populateObjectList === 'function' && Array.isArray(window.sceneryObjects)) {
+                window.populateObjectList(window.sceneryObjects);
+            }
+
+            const activeId = document.activeElement ? document.activeElement.id : null;
+
+            if (typeof window.showMultiProperties === 'function') {
+                window.showMultiProperties(window.selectedObjects);
+            } else {
+                showMultiProperties(window.selectedObjects);
+            }
+
+            if (activeId && ['prop-rot-roll', 'prop-rot-pitch', 'prop-rot-yaw'].includes(activeId)) {
+                const reFocused = document.getElementById(activeId);
+                if (reFocused && typeof reFocused.focus === 'function') {
+                    reFocused.focus();
+                    if (typeof reFocused.select === 'function') {
+                        reFocused.select();
+                    }
+                }
+            }
+        }
+        window.handleMultiRotationChange = handleMultiRotationChange;
 
         function handleRenameGroupMulti() {
             console.log("[UI] Multi-Rename Group Clicked");
@@ -1587,6 +1759,7 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         ${isInGroup ? '<button class="save-btn text-[11px] py-1.5 px-2" style="background: #ff6600;" onclick="handleDeleteGroup()">🗑️ Group</button>' : ''}
                         <button class="save-btn text-[11px] py-1.5 px-2" style="background: #44aa44;" onclick="handleAddToGroup()">Add to Group</button>
                         <button class="save-btn text-[11px] py-1.5 px-2" style="background: #e67e22;" onclick="handleRemoveFromGroup()">Ungroup</button>
+                        ${isInGroup ? `<button class="save-btn text-[11px] py-1.5 px-2 font-bold truncate" style="background: #00d4ff; color: #000;" title="Select Group (${parsed.groupName})" onclick="handleSelectGroup()">🎯 Select Group</button>` : ''}
                         ${isInGroup ? '<button class="save-btn text-[11px] py-1.5 px-2 col-span-2" style="background: #9b59b6;" onclick="openRenameGroupFromUI()">✏️ Rename Group</button>' : ''}
                     </div>
                 </div>
@@ -2074,7 +2247,33 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             });
         }
 
+        function handleSelectGroup() {
+            if (!selectedObject) return;
+            const parseFn = window.parseGroupName || (typeof parseGroupName === 'function' ? parseGroupName : null);
+            if (!parseFn) return;
+            const parsed = parseFn(selectedObject.UniqueName);
+            if (!parsed || !parsed.groupName) return;
+
+            const safeObjects = Array.isArray(window.sceneryObjects) ? window.sceneryObjects : (Array.isArray(sceneryObjects) ? sceneryObjects : []);
+            const groupObjects = safeObjects.filter(o => {
+                const p = parseFn(o.UniqueName);
+                return p && p.groupName === parsed.groupName;
+            });
+
+            if (groupObjects.length > 0) {
+                if (typeof window.selectObject === 'function') {
+                    window.selectObject(groupObjects);
+                } else {
+                    selectObject(groupObjects);
+                }
+                if (typeof window.showNotification === 'function') {
+                    window.showNotification(`Selected group "${parsed.groupName}" (${groupObjects.length} objects)`, "info");
+                }
+            }
+        }
+
         // Expose handlers to window
+        window.handleSelectGroup = handleSelectGroup;
         window.handleDeleteObject = handleDeleteObject;
         window.handleDeleteGroup = handleDeleteGroup;
         window.handleAddToGroup = handleAddToGroup;
@@ -2796,6 +2995,290 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 }
             });
         }
+
+        // ==================== Library & Placement Logic ====================
+        window.libraryPrefabs = [];
+        window.placementMode = false;
+        window.selectedLibraryItem = null;
+        window.ghostGroup = new THREE.Group();
+        window.placementPlane = new THREE.Plane();
+        
+        window.switchLeftTab = function(tabName) {
+            const tabs = ['scene', 'library'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                const content = document.getElementById(`tab-content-${t}`);
+                if (!btn || !content) return;
+                if (t === tabName) {
+                    btn.classList.add('border-[var(--text-accent)]', 'bg-[var(--bg-input)]', 'text-[var(--text-primary)]');
+                    btn.classList.remove('border-transparent', 'text-[var(--text-muted)]');
+                    content.classList.remove('hidden');
+                } else {
+                    btn.classList.remove('border-[var(--text-accent)]', 'bg-[var(--bg-input)]', 'text-[var(--text-primary)]');
+                    btn.classList.add('border-transparent', 'text-[var(--text-muted)]');
+                    content.classList.add('hidden');
+                }
+            });
+            
+            if (tabName === 'library' && window.libraryPrefabs.length === 0) {
+                window.fetchPrefabs();
+                window.switchLibrarySubTab('objects');
+            }
+            if (tabName === 'scene') {
+                window.exitPlacementMode();
+            }
+        };
+
+        window.switchLibrarySubTab = function(subTabName) {
+            const tabs = ['objects', 'prefabs'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`subtab-${t}`);
+                if (!btn) return;
+                if (t === subTabName) {
+                    btn.classList.add('border-[var(--text-accent)]', 'text-[var(--text-primary)]');
+                    btn.classList.remove('border-transparent', 'text-[var(--text-muted)]');
+                } else {
+                    btn.classList.remove('border-[var(--text-accent)]', 'text-[var(--text-primary)]');
+                    btn.classList.add('border-transparent', 'text-[var(--text-muted)]');
+                }
+            });
+            window.renderLibraryItems(subTabName);
+        };
+
+        window.fetchPrefabs = async function() {
+            try {
+                const res = await fetch('/api/prefab/list');
+                const data = await res.json();
+                if (data.prefabs) {
+                    window.libraryPrefabs = data.prefabs;
+                }
+                const prefabTabBtn = document.getElementById('subtab-prefabs');
+                if (prefabTabBtn && prefabTabBtn.classList.contains('border-[var(--text-accent)]')) {
+                    window.renderLibraryItems('prefabs');
+                }
+            } catch (e) {
+                console.error("Failed to fetch prefabs", e);
+            }
+        };
+
+        window.renderLibraryItems = function(subTabName) {
+            const container = document.getElementById('library-list');
+            if (!container) return;
+            container.innerHTML = '';
+            
+            const searchInput = document.getElementById('library-search-input');
+            const query = (searchInput ? searchInput.value : '').toLowerCase();
+
+            if (subTabName === 'objects') {
+                const types = Object.keys(OBJECT_TYPES).filter(t => t !== 'default' && t.toLowerCase().includes(query));
+                types.forEach(type => {
+                    const el = document.createElement('div');
+                    el.className = 'library-item bg-[var(--bg-input)] border border-[var(--border-dark)] p-2 rounded cursor-pointer hover:border-[var(--text-accent)]';
+                    el.innerHTML = `<div class="text-sm font-semibold text-[var(--text-primary)]">${type}</div><div class="text-[10px] text-[var(--text-muted)]">Base Object</div>`;
+                    el.onclick = () => window.enterPlacementMode({ type: 'base', data: type });
+                    container.appendChild(el);
+                });
+            } else {
+                const prefabs = window.libraryPrefabs.filter(p => p.name.toLowerCase().includes(query));
+                prefabs.forEach(prefab => {
+                    const el = document.createElement('div');
+                    el.className = 'library-item bg-[var(--bg-input)] border border-[var(--border-dark)] p-2 rounded cursor-pointer hover:border-[var(--text-accent)]';
+                    el.innerHTML = `<div class="text-sm font-semibold text-[var(--text-primary)]">${prefab.name}</div><div class="text-[10px] text-[var(--text-muted)]">${prefab.count} Objects</div>`;
+                    el.onclick = () => window.enterPlacementMode({ type: 'prefab', data: prefab });
+                    container.appendChild(el);
+                });
+            }
+        };
+
+        window.filterLibrary = () => {
+            const prefabTabBtn = document.getElementById('subtab-prefabs');
+            const isPrefabs = prefabTabBtn && prefabTabBtn.classList.contains('border-[var(--text-accent)]');
+            window.renderLibraryItems(isPrefabs ? 'prefabs' : 'objects');
+        };
+
+        window.enterPlacementMode = function(item) {
+            window.placementMode = true;
+            window.selectedLibraryItem = item;
+            
+            // Clear old ghost
+            while(window.ghostGroup.children.length > 0) { 
+                window.ghostGroup.remove(window.ghostGroup.children[0]); 
+            }
+            
+            const material = new THREE.MeshPhongMaterial({
+                color: 0x00d4ff,
+                transparent: true,
+                opacity: 0.6,
+                emissive: 0x00d4ff,
+                emissiveIntensity: 0.5
+            });
+
+            if (item.type === 'base') {
+                const tempObj = { type: item.data, globalPosition: {x:0,y:0,z:0}, rotation: {x:0,y:0,z:0,w:1} };
+                const mesh = createObjectMesh(tempObj);
+                mesh.material = material;
+                const wireframe = mesh.children.find(c => c.type === 'LineSegments');
+                if (wireframe) mesh.remove(wireframe);
+                window.ghostGroup.add(mesh);
+            } else if (item.type === 'prefab') {
+                // Calculate centroid of the prefab original objects
+                let cx = 0, cy = 0, cz = 0;
+                item.data.objects.forEach(obj => {
+                    cx += obj.globalPosition.x;
+                    cy += obj.globalPosition.y;
+                    cz += obj.globalPosition.z;
+                });
+                cx /= item.data.objects.length;
+                cy /= item.data.objects.length;
+                cz /= item.data.objects.length;
+
+                item.data.objects.forEach(obj => {
+                    // Clone obj to avoid mutating prefab definition
+                    const tempObj = JSON.parse(JSON.stringify(obj));
+                    // Reset global position relative to group centroid
+                    tempObj.globalPosition.x -= cx;
+                    tempObj.globalPosition.y -= cy;
+                    tempObj.globalPosition.z -= cz;
+
+                    const mesh = createObjectMesh(tempObj);
+                    mesh.material = material;
+                    const wireframe = mesh.children.find(c => c.type === 'LineSegments');
+                    if (wireframe) mesh.remove(wireframe);
+                    window.ghostGroup.add(mesh);
+                });
+            }
+
+            scene.add(window.ghostGroup);
+
+            // Determine depth logic
+            let targetPos = new THREE.Vector3();
+            if (window.selectedObjects && window.selectedObjects.length > 0) {
+                const selMesh = objectMeshes.get(window.selectedObjects[0].UniqueName);
+                if (selMesh) {
+                    targetPos.copy(selMesh.position);
+                }
+            } else {
+                if (controls && controls.target) {
+                    targetPos.copy(controls.target);
+                } else {
+                    const dist = 1000; 
+                    const camDir = new THREE.Vector3();
+                    camera.getWorldDirection(camDir);
+                    targetPos.copy(camera.position).add(camDir.multiplyScalar(dist));
+                }
+            }
+
+            // Create an invisible mathematical plane at target depth facing the camera
+            const planeNormal = new THREE.Vector3();
+            camera.getWorldDirection(planeNormal);
+            planeNormal.negate(); // plane faces camera
+            window.placementPlane.setFromNormalAndCoplanarPoint(planeNormal, targetPos);
+            
+            window.ghostGroup.position.copy(targetPos);
+            const container = document.getElementById('canvas-container');
+            if (container) container.style.cursor = 'crosshair';
+            
+            window.showNotification(`Placement Mode: Press Esc to cancel, Click to place ${item.type === 'prefab' ? 'prefab' : 'object'}.`, 'info');
+        };
+
+        window.exitPlacementMode = function() {
+            if (!window.placementMode) return;
+            window.placementMode = false;
+            window.selectedLibraryItem = null;
+            scene.remove(window.ghostGroup);
+            const container = document.getElementById('canvas-container');
+            if (container) container.style.cursor = 'default';
+        };
+
+        window.placeLibraryItem = function(item, targetPos) {
+            if (!window.missionData || !window.sceneryObjects) return;
+            const createdObjects = [];
+            
+            if (item.type === 'base') {
+                const newObj = {
+                    UniqueName: (window.generateUniqueGroupName ? window.generateUniqueGroupName(window.sceneryObjects, item.data) : item.data + '_' + Date.now()),
+                    type: item.data,
+                    globalPosition: { x: -targetPos.x, y: targetPos.y, z: targetPos.z },
+                    rotation: { x: 0, y: 0, z: 0, w: 1 },
+                    properties: {}
+                };
+                window.sceneryObjects.push(newObj);
+                createdObjects.push(newObj);
+                
+                const mesh = createObjectMesh(newObj);
+                if (mesh) {
+                    scene.add(mesh);
+                    objectMeshes.set(newObj.UniqueName, mesh);
+                }
+            } else if (item.type === 'prefab') {
+                let cx = 0, cy = 0, cz = 0;
+                item.data.objects.forEach(obj => {
+                    cx += obj.globalPosition.x;
+                    cy += obj.globalPosition.y;
+                    cz += obj.globalPosition.z;
+                });
+                cx /= item.data.objects.length;
+                cy /= item.data.objects.length;
+                cz /= item.data.objects.length;
+
+                let groupPrefix = item.data.name;
+                if (window.generateUniqueGroupName) {
+                    groupPrefix = window.generateUniqueGroupName(window.sceneryObjects, item.data.name);
+                } else {
+                    groupPrefix = item.data.name + '_' + Date.now();
+                }
+
+                item.data.objects.forEach((obj, idx) => {
+                    const newObj = JSON.parse(JSON.stringify(obj));
+                    const dx = newObj.globalPosition.x - cx;
+                    const dy = newObj.globalPosition.y - cy;
+                    const dz = newObj.globalPosition.z - cz;
+
+                    newObj.globalPosition.x = -targetPos.x + dx;
+                    newObj.globalPosition.y = targetPos.y + dy;
+                    newObj.globalPosition.z = targetPos.z + dz;
+                    
+                    let counter = 1;
+                    newObj.UniqueName = `g-${groupPrefix}_obj${idx}`;
+                    while(objectMeshes.has(newObj.UniqueName)) {
+                        newObj.UniqueName = `g-${groupPrefix}_obj${idx}_${counter++}`;
+                    }
+
+                    window.sceneryObjects.push(newObj);
+                    createdObjects.push(newObj);
+
+                    const mesh = createObjectMesh(newObj);
+                    if (mesh) {
+                        scene.add(mesh);
+                        objectMeshes.set(newObj.UniqueName, mesh);
+                    }
+                });
+            }
+
+            populateObjectList(window.sceneryObjects);
+            
+            if (typeof window.takeSnapshot === 'function') {
+                window.takeSnapshot(`[3D] Placed ${item.type === 'prefab' ? 'Prefab' : 'Object'}: ${item.type === 'base' ? item.data : item.data.name}`);
+            }
+            markDirty();
+            
+            window.exitPlacementMode();
+
+            if (createdObjects.length > 0) {
+                selectObject(createdObjects);
+                if (typeof window.toggleMoveMode === 'function') {
+                    window.toggleMoveMode(true);
+                } else if (typeof toggleMoveMode === 'function') {
+                    toggleMoveMode(true);
+                }
+            }
+        };
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && window.placementMode) {
+                window.exitPlacementMode();
+            }
+        });
 
         // Listen for unified Undo/Redo state restores
         window.addEventListener('load', () => {

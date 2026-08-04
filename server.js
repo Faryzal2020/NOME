@@ -729,6 +729,44 @@ app.post('/save', async (req, res) => {
 // ==================== Prefab Operations ====================
 
 /**
+ * GET /api/prefab/list - List all saved prefabs
+ */
+app.get('/api/prefab/list', async (req, res) => {
+    try {
+        const prefabDir = path.join(__dirname, 'prefab');
+        
+        // Ensure directory exists
+        try {
+            await fs.access(prefabDir);
+        } catch {
+            await fs.mkdir(prefabDir, { recursive: true });
+            return res.json({ prefabs: [] });
+        }
+
+        const files = await fs.readdir(prefabDir);
+        const prefabs = [];
+
+        for (const file of files) {
+            if (file.endsWith('.json')) {
+                const filePath = path.join(prefabDir, file);
+                try {
+                    const fileData = await fs.readFile(filePath, 'utf8');
+                    const parsed = JSON.parse(fileData);
+                    prefabs.push(parsed);
+                } catch (e) {
+                    console.error(`[Prefab] Failed to parse ${file}`);
+                }
+            }
+        }
+
+        res.json({ prefabs });
+    } catch (err) {
+        console.error('[Prefab] List error:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+/**
  * POST /api/prefab/save - Save selected objects as a prefab file
  */
 app.post('/api/prefab/save', async (req, res) => {

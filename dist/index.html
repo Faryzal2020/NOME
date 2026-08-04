@@ -13,8 +13,8 @@
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
     <!-- Main Entry Module -->
-  <script type="module" crossorigin src="/assets/main-C8Oa-LDG.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/main-D2vWYHt1.css">
+  <script type="module" crossorigin src="/assets/main-PmvYy3ax.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/main-CxPISL_5.css">
 </head>
 
 <body x-data="{ currentView: 'editor' }" x-on:change-view.window="currentView = $event.detail; $nextTick(() => window.onWindowResize && window.onWindowResize())" class="flex flex-col h-screen overflow-hidden bg-[#1e1e1e] text-[#cccccc]">
@@ -500,19 +500,41 @@
 
 <div id="container" class="w-full h-full flex flex-row overflow-hidden relative">
     <!-- Left Panel: Object List -->
-    <div id="left-panel">
-        <div id="panel-header">
-            <h1>Scenery Objects</h1>
-            <div id="search-container">
-                <input type="text" id="search-input" placeholder="Search objects...">
-                <span id="search-icon">🔍</span>
-            </div>
-            <div id="stats">
-                <span id="total-count">Total: 0</span>
-                <span id="filtered-count">Shown: 0</span>
-            </div>
+    <div id="left-panel" class="flex flex-col">
+        <div class="flex border-b border-[var(--border-dark)] bg-[var(--bg-panel)] min-h-[40px]">
+            <button id="tab-scene" class="flex-1 py-2 text-sm font-semibold text-[var(--text-primary)] border-b-2 border-[var(--text-accent)] bg-[var(--bg-input)]" onclick="window.switchLeftTab('scene')">Scene</button>
+            <button id="tab-library" class="flex-1 py-2 text-sm font-semibold text-[var(--text-muted)] border-b-2 border-transparent hover:text-[var(--text-primary)]" onclick="window.switchLeftTab('library')">Library</button>
         </div>
-        <div id="object-list" class="p-3"></div>
+        
+        <!-- Scene Tab Content -->
+        <div id="tab-content-scene" class="flex-1 flex flex-col overflow-hidden">
+            <div id="panel-header">
+                <div id="search-container">
+                    <input type="text" id="search-input" placeholder="Search objects...">
+                    <span id="search-icon">🔍</span>
+                </div>
+                <div id="stats">
+                    <span id="total-count">Total: 0</span>
+                    <span id="filtered-count">Shown: 0</span>
+                </div>
+            </div>
+            <div id="object-list" class="p-3 overflow-y-auto flex-1"></div>
+        </div>
+
+        <!-- Library Tab Content -->
+        <div id="tab-content-library" class="flex-1 flex flex-col overflow-hidden hidden">
+            <div id="panel-header">
+                <div id="search-container">
+                    <input type="text" id="library-search-input" placeholder="Search library..." oninput="window.filterLibrary()">
+                    <span id="search-icon">🔍</span>
+                </div>
+            </div>
+            <div class="flex border-b border-[var(--border-dark)] bg-[var(--bg-panel)] min-h-[32px]">
+                <button id="subtab-objects" class="flex-1 py-1.5 text-xs font-semibold text-[var(--text-primary)] border-b-2 border-[var(--text-accent)]" onclick="window.switchLibrarySubTab('objects')">Base Objects</button>
+                <button id="subtab-prefabs" class="flex-1 py-1.5 text-xs font-semibold text-[var(--text-muted)] border-b-2 border-transparent hover:text-[var(--text-primary)]" onclick="window.switchLibrarySubTab('prefabs')">Prefabs</button>
+            </div>
+            <div id="library-list" class="p-3 overflow-y-auto flex-1 flex flex-col gap-2"></div>
+        </div>
     </div>
 
     <!-- Center: 3D Viewport -->

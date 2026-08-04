@@ -338,6 +338,15 @@ function onCanvasClickExtenderAware(event) {
     // Update raycaster
     window.raycaster.setFromCamera(window.mouse, window.camera);
 
+    // Handle placement mode click
+    if (window.placementMode && window.selectedLibraryItem && window.ghostGroup && window.placementPlane) {
+        if (typeof window.handlePlacementClick === 'function') {
+            if (window.handlePlacementClick()) {
+                return; // Handled
+            }
+        }
+    }
+
     // Check arrows FIRST if extender mode or group extender mode is active
     if (window.directionArrows && window.directionArrows.length > 0 && !window.rotateMode && !window.moveMode) {
         const arrowIntersects = window.raycaster.intersectObjects(window.directionArrows, true);
