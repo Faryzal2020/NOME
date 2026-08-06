@@ -30,8 +30,9 @@ assert(catalog.SHIPS.length > 0, 'Should harvest ship types');
 assert(Array.isArray(catalog.VEHICLES), 'VEHICLES should be an array');
 assert(catalog.VEHICLES.length > 0, 'Should harvest vehicle types');
 assert(typeof catalog.LOADOUTS === 'object', 'LOADOUTS should be an object');
+assert(typeof catalog.HARDPOINTS === 'object', 'HARDPOINTS should be an object');
 
-console.log(`✓ Catalog Generator Passed! Found ${catalog.AIRCRAFTS.length} Aircrafts, ${catalog.SHIPS.length} Ships, ${catalog.VEHICLES.length} Vehicles, ${Object.keys(catalog.LOADOUTS).length} Loadout Maps.`);
+console.log(`✓ Catalog Generator Passed! Found ${catalog.AIRCRAFTS.length} Aircrafts, ${catalog.SHIPS.length} Ships, ${catalog.VEHICLES.length} Vehicles, ${Object.keys(catalog.LOADOUTS).length} Loadout Maps, ${Object.keys(catalog.HARDPOINTS).length} Hardpoint Maps.`);
 
 // Test 3: Entity Attribute Roundtrip Serialization
 console.log('\n[Test 3] Testing Entity Attributes Serialization...');
@@ -79,6 +80,16 @@ const testMission = {
                 { x: 150, y: 0, z: 300, speed: 20 }
             ]
         }
+    ],
+    missiles: [
+        {
+            UniqueName: 'Test_Missile_1',
+            type: 'bomb_125_1',
+            faction: 'Boscali',
+            startingSpeed: 120,
+            targetUnitName: 'Target_Building_1',
+            guidingUnit: 'Radar_Vehicle_2'
+        }
     ]
 };
 
@@ -102,5 +113,11 @@ assert.strictEqual(parsedMission.vehicles[0].CaptureStrength.Value, 1.0);
 assert.strictEqual(parsedMission.vehicles[0].waypoints.length, 2);
 assert.strictEqual(parsedMission.vehicles[0].waypoints[1].speed, 20);
 
+// Verify Missiles
+assert.strictEqual(parsedMission.missiles[0].startingSpeed, 120);
+assert.strictEqual(parsedMission.missiles[0].targetUnitName, 'Target_Building_1');
+assert.strictEqual(parsedMission.missiles[0].guidingUnit, 'Radar_Vehicle_2');
+
 console.log('✓ Entity Attribute Serialization Passed!');
 console.log('\n--- ALL EXTENDED ENTITY ATTRIBUTE TESTS PASSED SUCCESSFULLY! ---');
+

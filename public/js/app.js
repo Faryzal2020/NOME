@@ -1123,6 +1123,8 @@ async function performBulkAssign() {
 
 // ==================== Entity Editing ====================
 
+// ==================== Entity Editing ====================
+
 function showEntityEditorModal() {
     const selectedCount = appState.getSelectionCount();
     if (selectedCount === 0) {
@@ -1130,21 +1132,23 @@ function showEntityEditorModal() {
         return;
     }
 
-    // Calculate how many entities support holdPosition (non-buildings)
     const selectedEntities = Array.from(appState.get('selectedEntities'));
-    let holdPositionApplicable = 0;
 
-    for (let entityName of selectedEntities) {
-        for (let cat of ['aircraft', 'vehicles', 'ships']) {
-            if (currentMission[cat] && currentMission[cat].find(e => e.UniqueName === entityName)) {
-                holdPositionApplicable++;
-                break;
+    // Fetch full entity objects and categories
+    const selectedObjects = [];
+    selectedEntities.forEach(entityName => {
+        for (let cat of ['aircraft', 'vehicles', 'ships', 'buildings', 'scenery', 'missiles']) {
+            if (currentMission[cat]) {
+                const found = currentMission[cat].find(e => e.UniqueName === entityName);
+                if (found) {
+                    selectedObjects.push({ entity: found, category: cat });
+                    break;
+                }
             }
         }
-    }
+    });
 
     document.getElementById('entity-edit-count').textContent = selectedCount;
-    document.getElementById('holdposition-applicable-count').textContent = `(${holdPositionApplicable} applicable)`;
     document.getElementById('entity-editor-modal').classList.add('show');
 
     // Populate bulk factory datalist with AIRCRAFTS and VEHICLES
@@ -1157,6 +1161,18 @@ function showEntityEditorModal() {
         bulkDatalist.innerHTML = prodTypes.map(t => `<option value="${t}">`).join('');
     }
 
+    // Helper: Inspect uniform property across selected objects
+    function getUniformValue(objects, getValFn) {
+        if (!objects || objects.length === 0) return { isUniform: false, isApplicable: false, value: null };
+        const firstVal = getValFn(objects[0]);
+        for (let i = 1; i < objects.length; i++) {
+            if (getValFn(objects[i]) !== firstVal) {
+                return { isUniform: false, isApplicable: true, value: null };
+            }
+        }
+        return { isUniform: true, isApplicable: true, value: firstVal };
+    }
+
     // Helper to toggle section enabled state & visual greyed out status
     function setSectionState(checkbox, section) {
         const isChecked = checkbox.checked;
@@ -1167,7 +1183,6 @@ function showEntityEditorModal() {
                 el.disabled = !isChecked;
             }
         });
-        // Special case for capture value override inside capture section
         if (section.id === 'entity-capture-section' && isChecked) {
             const capValInput = document.getElementById('entity-cap-value');
             const capValChk = document.getElementById('entity-cap-override-chk');
@@ -1177,12 +1192,690 @@ function showEntityEditorModal() {
         }
     }
 
-    // Reset values
-    document.getElementById('entity-base-name').value = '';
-    document.getElementById('entity-start-number').value = '1';
-    document.getElementById('entity-rot-pitch').value = '0';
-    document.getElementById('entity-rot-yaw').value = '0';
-    document.getElementById('entity-rot-roll').value = '0';
+    // --- 1. Rename Section ---
+    const baseNameInput = document.getElementById('entity-base-name');
+    const startNumInput = document.getElementById('entity-start-number');
+    const startNumContainer = document.getElementById('entity-start-num-container');
+
+    if (selectedObjects.length === 1) {
+        if (startNumContainer) startNumContainer.style.display = 'none';
+        if (baseNameInput) {
+            baseNameInput.value = selectedObjects[0].entity.UniqueName || '';
+            baseNameInput.placeholder = 'e.g., Unit_1';
+        }
+    } else {
+        if (startNumContainer) startNumContainer.style.display = 'block';
+        if (baseNameInput) {
+            baseNameInput.value = '';
+            baseNameInput.placeholder = 'Varied';
+        }
+    }
+    if (startNumInput) startNumInput.value = '1';
+
+    // --- 2. Faction Section ---
+    const factionSelect = document.getElementById('entity-faction-value');
+    const factionUniform = getUniformValue(selectedObjects, o => o.entity.faction || '');
+    if (factionSelect) {
+        let variedOpt = factionSelect.querySelector('option[value="__VARIED__"]');
+        if (!variedOpt) {
+            variedOpt = document.createElement('option');
+            variedOpt.value = '__VARIED__';
+            variedOpt.textContent = 'Varied';
+            variedOpt.disabled = true;
+            variedOpt.hidden = true;
+            factionSelect.prepend(variedOpt);
+        }
+        if (factionUniform.isUniform && factionUniform.value !== null) {
+            factionSelect.value = factionUniform.value;
+        } else {
+            factionSelect.value = '__VARIED__';
+        }
+    }
+
+    // --- 3. Hold Position Section ---
+    const cardHoldpos = document.getElementById('card-holdposition');
+    const holdposObjs = selectedObjects.filter(o => ['aircraft', 'vehicles', 'ships'].includes(o.category));
+    const holdposInput = document.getElementById('entity-holdposition-value');
+
+    if (cardHoldpos) {
+        if (holdposObjs.length === 0) {
+            cardHoldpos.style.display = 'none';
+        } else {
+            cardHoldpos.style.display = 'flex';
+            const countEl = document.getElementById('holdposition-applicable-count');
+            if (countEl) countEl.textContent = selectedObjects.length > holdposObjs.length ? `(${holdposObjs.length} applicable)` : '';
+        }
+    }
+
+    if (holdposInput && holdposObjs.length > 0) {
+        holdposInput.indeterminate = false;
+        const holdUniform = getUniformValue(holdposObjs, o => o.entity.HoldPosition === 1 || o.entity.HoldPosition === true ? 1 : 0);
+        if (holdUniform.isUniform) {
+            holdposInput.checked = holdUniform.value === 1;
+        } else {
+            holdposInput.checked = false;
+            holdposInput.indeterminate = true;
+        }
+    }
+
+    // --- 4. Skill Level Section (Non-aircraft mobile units) ---
+    const cardSkill = document.getElementById('card-skill');
+    const nonAircraftMobileObjs = selectedObjects.filter(o => ['vehicles', 'ships'].includes(o.category));
+    const skillInput = document.getElementById('entity-skill-value');
+
+    if (cardSkill) {
+        if (nonAircraftMobileObjs.length === 0) {
+            cardSkill.style.display = 'none';
+        } else {
+            cardSkill.style.display = 'flex';
+            const countEl = document.getElementById('skill-applicable-count');
+            if (countEl) countEl.textContent = selectedObjects.length > nonAircraftMobileObjs.length ? `(${nonAircraftMobileObjs.length} applicable)` : '';
+        }
+    }
+
+    if (skillInput && nonAircraftMobileObjs.length > 0) {
+        const skillUniform = getUniformValue(nonAircraftMobileObjs, o => o.entity.skill !== undefined ? o.entity.skill : 1);
+        if (skillUniform.isUniform && skillUniform.value !== null) {
+            skillInput.value = skillUniform.value;
+            skillInput.placeholder = '1';
+        } else {
+            skillInput.value = '';
+            skillInput.placeholder = 'Varied';
+        }
+    }
+
+    // --- 5. Capture & Durability Section ---
+    const capStrInput = document.getElementById('entity-cap-str-val');
+    const capDefInput = document.getElementById('entity-cap-def-val');
+    const indRow = document.getElementById('entity-indestructible-row');
+    const indInput = document.getElementById('entity-indestructible-val');
+
+    const capStrUniform = getUniformValue(selectedObjects, o => {
+        if (o.entity.CaptureStrength && o.entity.CaptureStrength.Value !== undefined) {
+            return o.entity.CaptureStrength.Value;
+        }
+        return o.category === 'vehicles' ? 1.0 : 0.0;
+    });
+
+    const capDefUniform = getUniformValue(selectedObjects, o => {
+        if (o.entity.CaptureDefense && o.entity.CaptureDefense.Value !== undefined) {
+            return o.entity.CaptureDefense.Value;
+        }
+        return o.category === 'vehicles' ? 1.0 : 0.0;
+    });
+
+    if (capStrInput) {
+        if (capStrUniform.isUniform && capStrUniform.value !== null) {
+            capStrInput.value = capStrUniform.value;
+            capStrInput.placeholder = '0.0';
+        } else {
+            capStrInput.value = '';
+            capStrInput.placeholder = 'Varied';
+        }
+    }
+
+    if (capDefInput) {
+        if (capDefUniform.isUniform && capDefUniform.value !== null) {
+            capDefInput.value = capDefUniform.value;
+            capDefInput.placeholder = '0.0';
+        } else {
+            capDefInput.value = '';
+            capDefInput.placeholder = 'Varied';
+        }
+    }
+
+    const indestructibleObjs = selectedObjects.filter(o => ['buildings', 'scenery'].includes(o.category));
+    if (indRow) {
+        if (indestructibleObjs.length === 0) {
+            indRow.style.display = 'none';
+        } else {
+            indRow.style.display = 'flex';
+            const indUniform = getUniformValue(indestructibleObjs, o => o.entity.indestructible === true);
+            if (indInput) {
+                indInput.indeterminate = false;
+                if (indUniform.isUniform) {
+                    indInput.checked = indUniform.value === true;
+                } else {
+                    indInput.checked = false;
+                    indInput.indeterminate = true;
+                }
+            }
+        }
+    }
+
+    // --- 6. Factory Options Section ---
+    const cardFactory = document.getElementById('card-factory');
+    const factoryObjs = selectedObjects.filter(o => o.category === 'buildings');
+    const factoryTypeInput = document.getElementById('entity-factory-type-value');
+    const factoryTimeInput = document.getElementById('entity-factory-time-value');
+
+    if (cardFactory) {
+        if (factoryObjs.length === 0) {
+            cardFactory.style.display = 'none';
+        } else {
+            cardFactory.style.display = 'flex';
+            const countEl = document.getElementById('factory-applicable-count');
+            if (countEl) countEl.textContent = selectedObjects.length > factoryObjs.length ? `(${factoryObjs.length} applicable)` : '';
+        }
+    }
+
+    if (factoryObjs.length > 0) {
+        const factoryTypeUniform = getUniformValue(factoryObjs, o => o.entity.factoryOptions ? (o.entity.factoryOptions.productionType || '') : '');
+        const factoryTimeUniform = getUniformValue(factoryObjs, o => o.entity.factoryOptions ? (o.entity.factoryOptions.productionTime !== undefined ? o.entity.factoryOptions.productionTime : 60) : 60);
+
+        if (factoryTypeInput) {
+            if (factoryTypeUniform.isUniform && factoryTypeUniform.value) {
+                factoryTypeInput.value = factoryTypeUniform.value;
+                factoryTypeInput.placeholder = 'e.g., Multirole1, Cricket...';
+            } else {
+                factoryTypeInput.value = '';
+                factoryTypeInput.placeholder = 'Varied';
+            }
+        }
+        if (factoryTimeInput) {
+            if (factoryTimeUniform.isUniform && factoryTimeUniform.value !== null) {
+                factoryTimeInput.value = factoryTimeUniform.value;
+                factoryTimeInput.placeholder = '60';
+            } else {
+                factoryTimeInput.value = '';
+                factoryTimeInput.placeholder = 'Varied';
+            }
+        }
+    }
+
+    // --- 8. Player Controlled Section (Aircraft) ---
+    const cardPlayerCtrl = document.getElementById('card-player-controlled');
+    const aircraftObjs = selectedObjects.filter(o => o.category === 'aircraft');
+    const playerCtrlValInput = document.getElementById('entity-player-controlled-val');
+    const playerPriorityValInput = document.getElementById('entity-player-priority-val');
+
+    if (cardPlayerCtrl) {
+        if (aircraftObjs.length === 0) {
+            cardPlayerCtrl.style.display = 'none';
+        } else {
+            cardPlayerCtrl.style.display = 'flex';
+            const countEl = document.getElementById('player-controlled-applicable-count');
+            if (countEl) countEl.textContent = selectedObjects.length > aircraftObjs.length ? `(${aircraftObjs.length} applicable)` : '';
+        }
+    }
+
+    if (aircraftObjs.length > 0) {
+        const pcUniform = getUniformValue(aircraftObjs, o => o.entity.playerControlled === true);
+        const prioUniform = getUniformValue(aircraftObjs, o => o.entity.playerControlledPriority !== undefined ? o.entity.playerControlledPriority : 0);
+
+        if (playerCtrlValInput) {
+            playerCtrlValInput.indeterminate = false;
+            if (pcUniform.isUniform) {
+                playerCtrlValInput.checked = pcUniform.value === true;
+            } else {
+                playerCtrlValInput.checked = false;
+                playerCtrlValInput.indeterminate = true;
+            }
+        }
+        if (playerPriorityValInput) {
+            if (prioUniform.isUniform && prioUniform.value !== null) {
+                playerPriorityValInput.value = prioUniform.value;
+            } else {
+                playerPriorityValInput.value = '';
+                playerPriorityValInput.placeholder = 'Varied';
+            }
+        }
+    }
+
+    // --- 9. Aircraft Loadout Section ---
+    const cardLoadout = document.getElementById('card-loadout');
+    const loadoutTypesContainer = document.getElementById('entity-loadout-types-container');
+
+    if (cardLoadout) {
+        if (aircraftObjs.length === 0) {
+            cardLoadout.style.display = 'none';
+        } else {
+            cardLoadout.style.display = 'flex';
+            const countEl = document.getElementById('loadout-applicable-count');
+            if (countEl) countEl.textContent = selectedObjects.length > aircraftObjs.length ? `(${aircraftObjs.length} applicable)` : '';
+        }
+    }
+
+    if (aircraftObjs.length > 0 && loadoutTypesContainer) {
+        const catalogLoadouts = (window.MISSION_CATALOG && window.MISSION_CATALOG.LOADOUTS) ? window.MISSION_CATALOG.LOADOUTS : {};
+        const catalogHardpoints = (window.MISSION_CATALOG && window.MISSION_CATALOG.HARDPOINTS) ? window.MISSION_CATALOG.HARDPOINTS : {};
+
+        // Group selected aircraft by type
+        const aircraftsByType = {};
+        aircraftObjs.forEach(o => {
+            const acType = o.entity.type || 'Unknown';
+            if (!aircraftsByType[acType]) aircraftsByType[acType] = [];
+            aircraftsByType[acType].push(o.entity);
+        });
+
+        loadoutTypesContainer.innerHTML = '';
+
+        Object.keys(aircraftsByType).sort().forEach(acType => {
+            const units = aircraftsByType[acType];
+            const hpCatalog = catalogHardpoints[acType];
+            const presets = catalogLoadouts[acType] || [];
+
+            // Determine slot count
+            let maxExistingSlots = 0;
+            units.forEach(u => {
+                if (u.savedLoadout && Array.isArray(u.savedLoadout.Selected)) {
+                    if (u.savedLoadout.Selected.length > maxExistingSlots) {
+                        maxExistingSlots = u.savedLoadout.Selected.length;
+                    }
+                }
+            });
+
+            const numSlots = (hpCatalog && hpCatalog.length > 0) ? hpCatalog.length : maxExistingSlots;
+
+            // Build presets HTML
+            let presetsHTML = '';
+            if (presets.length > 0) {
+                let optionsList = presets.map((presetJsonStr, pIdx) => {
+                    try {
+                        const parsed = JSON.parse(presetJsonStr);
+                        let label = `Preset ${pIdx + 1}`;
+                        if (parsed.Selected && Array.isArray(parsed.Selected)) {
+                            const keys = parsed.Selected.map(s => s.Key).filter(k => k);
+                            label = `Preset ${pIdx + 1}: ${keys.slice(0, 3).join(', ')}${keys.length > 3 ? '...' : ''}`;
+                        }
+                        return `<option value="${presetJsonStr.replace(/"/g, '&quot;')}">${label}</option>`;
+                    } catch(e) {
+                        return '';
+                    }
+                }).join('');
+
+                presetsHTML = `
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] text-text-secondary">Preset:</span>
+                        <select class="ac-preset-select px-2 py-0.5 bg-bg-tertiary border border-gray-600 rounded text-[11px] text-text-primary" data-ac-type="${acType}">
+                            <option value="">Select Preset...</option>
+                            ${optionsList}
+                        </select>
+                    </div>
+                `;
+            }
+
+            // Build slots HTML
+            let slotsHTML = '';
+            if (numSlots === 0) {
+                slotsHTML = `<div class="text-[11px] text-text-secondary italic col-span-2">No hardpoints configured for ${acType}</div>`;
+            } else {
+                for (let slotIdx = 0; slotIdx < numSlots; slotIdx++) {
+                    const hpOptions = (hpCatalog && hpCatalog[slotIdx]) ? hpCatalog[slotIdx] : [];
+
+                    // Collect existing keys across units of this type
+                    const existingKeys = units.map(u => {
+                        if (u.savedLoadout && Array.isArray(u.savedLoadout.Selected) && u.savedLoadout.Selected[slotIdx]) {
+                            return u.savedLoadout.Selected[slotIdx].Key !== undefined ? u.savedLoadout.Selected[slotIdx].Key : '';
+                        }
+                        return '';
+                    });
+
+                    const firstVal = existingKeys[0] !== undefined ? existingKeys[0] : '';
+                    const isUniform = existingKeys.every(v => v === firstVal);
+
+                    // Combine hpOptions with any unique existing keys to ensure full dropdown options
+                    const allOptionKeys = Array.from(new Set([...hpOptions, ...existingKeys])).sort();
+
+                    const datalistId = `list-hp-${acType.replace(/[^a-zA-Z0-9_-]/g, '_')}-${slotIdx}`;
+                    const optionsHTML = allOptionKeys.map(k => {
+                        const displayLabel = (k === '') ? '(Empty / Unmounted)' : k;
+                        return `<option value="${k}">${displayLabel}</option>`;
+                    }).join('');
+
+                    slotsHTML += `
+                        <div class="flex items-center gap-2 bg-bg-tertiary p-1.5 rounded border border-gray-700/80">
+                            <span class="text-[10px] text-text-secondary font-bold w-12 shrink-0">Slot ${slotIdx + 1}</span>
+                            <div class="flex-1 relative">
+                                <input type="text" 
+                                    list="${datalistId}" 
+                                    class="ac-slot-input w-full px-2 py-1 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary focus:border-blue-500 focus:outline-none" 
+                                    value="${isUniform ? firstVal : ''}" 
+                                    placeholder="${isUniform ? 'Select or type weapon...' : 'Varied'}" 
+                                    data-ac-type="${acType}" 
+                                    data-slot-index="${slotIdx}"
+                                    data-touched="false">
+                                <datalist id="${datalistId}">
+                                    ${optionsHTML}
+                                </datalist>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
+            const cardHTML = `
+                <div class="p-3 bg-bg-secondary border border-gray-700 rounded-lg space-y-2" data-ac-type="${acType}">
+                    <div class="flex items-center justify-between border-b border-gray-700/70 pb-1.5">
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-xs text-blue-400">✈️ ${acType}</span>
+                            <span class="text-[10px] text-text-secondary bg-bg-tertiary px-1.5 py-0.5 rounded border border-gray-700">${units.length} unit${units.length > 1 ? 's' : ''}</span>
+                        </div>
+                        ${presetsHTML}
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                        ${slotsHTML}
+                    </div>
+                </div>
+            `;
+
+            loadoutTypesContainer.insertAdjacentHTML('beforeend', cardHTML);
+        });
+
+        // Add event listeners for slot input changes
+        loadoutTypesContainer.querySelectorAll('.ac-slot-input').forEach(inp => {
+            inp.addEventListener('input', () => {
+                inp.dataset.touched = "true";
+            });
+            inp.addEventListener('change', () => {
+                inp.dataset.touched = "true";
+            });
+        });
+
+        // Add event listeners for preset selects
+        loadoutTypesContainer.querySelectorAll('.ac-preset-select').forEach(sel => {
+            sel.addEventListener('change', (e) => {
+                const val = e.target.value;
+                if (!val) return;
+                const acType = e.target.dataset.acType;
+                try {
+                    const parsed = JSON.parse(val);
+                    if (parsed.Selected && Array.isArray(parsed.Selected)) {
+                        const slotInputs = loadoutTypesContainer.querySelectorAll(`.ac-slot-input[data-ac-type="${acType}"]`);
+                        slotInputs.forEach((inp, idx) => {
+                            const key = parsed.Selected[idx] ? (parsed.Selected[idx].Key || '') : '';
+                            inp.value = key;
+                            inp.dataset.touched = "true";
+                        });
+                    }
+                } catch(err) {
+                    console.error('Failed to parse preset JSON:', err);
+                }
+            });
+        });
+    }
+
+    // --- 10. Aircraft Livery Section ---
+    const cardLivery = document.getElementById('card-livery');
+    const liveryValInput = document.getElementById('entity-livery-val');
+    const liveryTypeValInput = document.getElementById('entity-livery-type-val');
+    const liveryNameValInput = document.getElementById('entity-livery-name-val');
+
+    if (cardLivery) {
+        if (aircraftObjs.length === 0) {
+            cardLivery.style.display = 'none';
+        } else {
+            cardLivery.style.display = 'flex';
+            const countEl = document.getElementById('livery-applicable-count');
+            if (countEl) countEl.textContent = selectedObjects.length > aircraftObjs.length ? `(${aircraftObjs.length} applicable)` : '';
+        }
+    }
+
+    if (aircraftObjs.length > 0) {
+        const liveryUniform = getUniformValue(aircraftObjs, o => o.entity.livery !== undefined ? o.entity.livery : '1');
+        const liveryTypeUniform = getUniformValue(aircraftObjs, o => o.entity.liveryType !== undefined ? o.entity.liveryType : 'N/A');
+        const liveryNameUniform = getUniformValue(aircraftObjs, o => o.entity.liveryName !== undefined ? o.entity.liveryName : 'N/A');
+
+        if (liveryValInput) {
+            if (liveryUniform.isUniform && liveryUniform.value !== null) {
+                liveryValInput.value = liveryUniform.value;
+                liveryValInput.placeholder = '1';
+            } else {
+                liveryValInput.value = '';
+                liveryValInput.placeholder = 'Varied';
+            }
+        }
+        if (liveryTypeValInput) {
+            liveryTypeValInput.value = (liveryTypeUniform.isUniform && liveryTypeUniform.value) ? liveryTypeUniform.value : 'N/A';
+        }
+        if (liveryNameValInput) {
+            liveryNameValInput.value = (liveryNameUniform.isUniform && liveryNameUniform.value) ? liveryNameUniform.value : 'N/A';
+        }
+    }
+
+    // --- 11. Entity Stats Section (Aircraft & Missiles) ---
+    const cardStats = document.getElementById('card-stats');
+    const missileObjs = selectedObjects.filter(o => o.category === 'missiles');
+    const statsObjs = [...aircraftObjs, ...missileObjs];
+
+    const rowStatsFuel = document.getElementById('row-stats-fuel');
+    const rowStatsSkill = document.getElementById('row-stats-skill');
+    const rowStatsBravery = document.getElementById('row-stats-bravery');
+    const rowStatsStartingSpeed = document.getElementById('row-stats-starting-speed');
+    const rowStatsTargetUnit = document.getElementById('row-stats-target-unit');
+    const rowStatsGuidingUnit = document.getElementById('row-stats-guiding-unit');
+
+    const fuelInput = document.getElementById('entity-fuel-val');
+    const fuelDisplay = document.getElementById('entity-fuel-display');
+    const skillSliderInput = document.getElementById('entity-skill-slider-val');
+    const skillDisplay = document.getElementById('entity-skill-display');
+    const braveryInput = document.getElementById('entity-bravery-val');
+    const braveryDisplay = document.getElementById('entity-bravery-display');
+    const startingSpeedInput = document.getElementById('entity-starting-speed-val');
+    const targetUnitInput = document.getElementById('entity-target-unit-val');
+    const guidingUnitInput = document.getElementById('entity-guiding-unit-val');
+
+    if (cardStats) {
+        if (statsObjs.length === 0) {
+            cardStats.style.display = 'none';
+        } else {
+            cardStats.style.display = 'flex';
+            const countEl = document.getElementById('stats-applicable-count');
+            if (countEl) countEl.textContent = selectedObjects.length > statsObjs.length ? `(${statsObjs.length} applicable)` : '';
+        }
+    }
+
+    if (rowStatsFuel) rowStatsFuel.style.display = aircraftObjs.length > 0 ? 'block' : 'none';
+    if (rowStatsSkill) rowStatsSkill.style.display = aircraftObjs.length > 0 ? 'block' : 'none';
+    if (rowStatsBravery) rowStatsBravery.style.display = aircraftObjs.length > 0 ? 'block' : 'none';
+    if (rowStatsStartingSpeed) rowStatsStartingSpeed.style.display = statsObjs.length > 0 ? 'block' : 'none';
+
+    if (fuelInput && fuelDisplay) {
+        fuelInput.oninput = () => { fuelDisplay.textContent = fuelInput.value; };
+    }
+    if (skillSliderInput && skillDisplay) {
+        skillSliderInput.oninput = () => { skillDisplay.textContent = skillSliderInput.value; };
+    }
+    if (braveryInput && braveryDisplay) {
+        braveryInput.oninput = () => { braveryDisplay.textContent = braveryInput.value; };
+    }
+
+    if (aircraftObjs.length > 0) {
+        const fuelUniform = getUniformValue(aircraftObjs, o => o.entity.fuel !== undefined ? o.entity.fuel : 1.0);
+        const skillUniform = getUniformValue(aircraftObjs, o => o.entity.skill !== undefined ? o.entity.skill : 0.5);
+        const braveryUniform = getUniformValue(aircraftObjs, o => o.entity.bravery !== undefined ? o.entity.bravery : 0.5);
+
+        if (fuelInput) {
+            fuelInput.value = fuelUniform.isUniform && fuelUniform.value !== null ? fuelUniform.value : 1.0;
+            if (fuelDisplay) fuelDisplay.textContent = fuelInput.value;
+        }
+        if (skillSliderInput) {
+            skillSliderInput.value = skillUniform.isUniform && skillUniform.value !== null ? skillUniform.value : 0.5;
+            if (skillDisplay) skillDisplay.textContent = skillSliderInput.value;
+        }
+        if (braveryInput) {
+            braveryInput.value = braveryUniform.isUniform && braveryUniform.value !== null ? braveryUniform.value : 0.5;
+            if (braveryDisplay) braveryDisplay.textContent = braveryInput.value;
+        }
+    }
+
+    if (statsObjs.length > 0) {
+        const speedUniform = getUniformValue(statsObjs, o => o.entity.startingSpeed !== undefined ? o.entity.startingSpeed : 0);
+        if (startingSpeedInput) {
+            if (speedUniform.isUniform && speedUniform.value !== null) {
+                startingSpeedInput.value = speedUniform.value;
+            } else {
+                startingSpeedInput.value = '';
+                startingSpeedInput.placeholder = 'Varied';
+            }
+        }
+    }
+
+    const hasTargetUnit = missileObjs.some(o => o.entity.targetUnitName && o.entity.targetUnitName.trim() !== '');
+    const hasGuidingUnit = missileObjs.some(o => o.entity.guidingUnit && o.entity.guidingUnit.trim() !== '');
+
+    if (rowStatsTargetUnit) {
+        rowStatsTargetUnit.style.display = (missileObjs.length > 0 && hasTargetUnit) ? 'block' : 'none';
+        if (targetUnitInput && missileObjs.length > 0) {
+            const tuUniform = getUniformValue(missileObjs, o => o.entity.targetUnitName || '');
+            targetUnitInput.value = tuUniform.isUniform ? tuUniform.value : 'Varied';
+        }
+    }
+    if (rowStatsGuidingUnit) {
+        rowStatsGuidingUnit.style.display = (missileObjs.length > 0 && hasGuidingUnit) ? 'block' : 'none';
+        if (guidingUnitInput && missileObjs.length > 0) {
+            const guUniform = getUniformValue(missileObjs, o => o.entity.guidingUnit || '');
+            guidingUnitInput.value = guUniform.isUniform ? guUniform.value : 'Varied';
+        }
+    }
+
+    // --- 12. Waypoints Section (Ships & Vehicles) ---
+    const cardWaypoints = document.getElementById('card-waypoints');
+    const waypointObjs = selectedObjects.filter(o => ['vehicles', 'ships'].includes(o.category));
+    const waypointsContainer = document.getElementById('entity-waypoints-container');
+    const addModalWpBtn = document.getElementById('btn-add-modal-waypoint');
+
+    if (cardWaypoints) {
+        if (waypointObjs.length === 0) {
+            cardWaypoints.style.display = 'none';
+        } else {
+            cardWaypoints.style.display = 'flex';
+            const countEl = document.getElementById('waypoints-applicable-count');
+            if (countEl) countEl.textContent = selectedObjects.length > waypointObjs.length ? `(${waypointObjs.length} applicable)` : '';
+        }
+    }
+
+    let modalWaypoints = [];
+
+    function renderModalWaypoints() {
+        if (!waypointsContainer) return;
+        if (modalWaypoints.length === 0) {
+            waypointsContainer.innerHTML = `<div class="text-[11px] text-text-secondary italic">No waypoints set</div>`;
+            return;
+        }
+        waypointsContainer.innerHTML = modalWaypoints.map((wp, i) => `
+            <div class="p-2 bg-bg-secondary border border-gray-700 rounded text-xs">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="font-bold text-[11px] text-blue-400">Waypoint #${i + 1}</span>
+                    <button type="button" class="btn-remove-modal-wp text-red-400 hover:text-red-300 text-[10px]" data-index="${i}">🗑️ Delete</button>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5">
+                    <div>
+                        <label class="text-[10px] text-text-secondary block">X</label>
+                        <input type="number" step="1" class="wp-x-input px-1.5 py-0.5 bg-bg-tertiary border border-gray-600 rounded text-xs text-text-primary w-full" value="${wp.x || 0}" data-index="${i}">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-text-secondary block">Y</label>
+                        <input type="number" step="1" class="wp-y-input px-1.5 py-0.5 bg-bg-tertiary border border-gray-600 rounded text-xs text-text-primary w-full" value="${wp.y || 0}" data-index="${i}">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-text-secondary block">Z</label>
+                        <input type="number" step="1" class="wp-z-input px-1.5 py-0.5 bg-bg-tertiary border border-gray-600 rounded text-xs text-text-primary w-full" value="${wp.z || 0}" data-index="${i}">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-text-secondary block">Speed</label>
+                        <input type="number" step="1" class="wp-spd-input px-1.5 py-0.5 bg-bg-tertiary border border-gray-600 rounded text-xs text-text-primary w-full" value="${wp.speed || 0}" data-index="${i}">
+                    </div>
+                </div>
+            </div>
+        `).join('');
+
+        waypointsContainer.querySelectorAll('.wp-x-input').forEach(inp => {
+            inp.oninput = (e) => { modalWaypoints[parseInt(e.target.dataset.index)].x = parseFloat(e.target.value) || 0; };
+        });
+        waypointsContainer.querySelectorAll('.wp-y-input').forEach(inp => {
+            inp.oninput = (e) => { modalWaypoints[parseInt(e.target.dataset.index)].y = parseFloat(e.target.value) || 0; };
+        });
+        waypointsContainer.querySelectorAll('.wp-z-input').forEach(inp => {
+            inp.oninput = (e) => { modalWaypoints[parseInt(e.target.dataset.index)].z = parseFloat(e.target.value) || 0; };
+        });
+        waypointsContainer.querySelectorAll('.wp-spd-input').forEach(inp => {
+            inp.oninput = (e) => { modalWaypoints[parseInt(e.target.dataset.index)].speed = parseFloat(e.target.value) || 0; };
+        });
+        waypointsContainer.querySelectorAll('.btn-remove-modal-wp').forEach(btn => {
+            btn.onclick = (e) => {
+                const idx = parseInt(e.target.dataset.index);
+                modalWaypoints.splice(idx, 1);
+                renderModalWaypoints();
+            };
+        });
+    }
+
+    if (waypointObjs.length > 0) {
+        if (waypointObjs.length === 1 && Array.isArray(waypointObjs[0].entity.waypoints)) {
+            modalWaypoints = JSON.parse(JSON.stringify(waypointObjs[0].entity.waypoints));
+        } else {
+            modalWaypoints = [];
+        }
+        renderModalWaypoints();
+
+        if (addModalWpBtn) {
+            addModalWpBtn.onclick = function() {
+                modalWaypoints.push({ x: 0, y: 0, z: 0, speed: 0 });
+                renderModalWaypoints();
+            };
+        }
+    }
+
+    // Attach waypoint arrays to app state for applyEntityEdits
+    window._currentModalWaypoints = modalWaypoints;
+
+    // --- 7. Rotation (Pitch, Yaw, Roll) ---
+    const rotPitchInput = document.getElementById('entity-rot-pitch');
+    const rotYawInput = document.getElementById('entity-rot-yaw');
+    const rotRollInput = document.getElementById('entity-rot-roll');
+
+    const eulers = selectedObjects.map(o => {
+        if (typeof window.quaternionToEuler === 'function') {
+            let rot = o.entity.Rotation || o.entity.rotation;
+            if (Array.isArray(rot)) {
+                rot = { x: rot[0], y: rot[1], z: rot[2], w: rot[3] };
+            }
+            if (rot) return window.quaternionToEuler(rot);
+        }
+        return { pitch: 0, yaw: 0, roll: 0 };
+    });
+
+    function getAngleUniform(angles) {
+        if (!angles || angles.length === 0) return { isUniform: false, value: null };
+        const first = Math.round((angles[0] || 0) * 10) / 10;
+        for (let i = 1; i < angles.length; i++) {
+            if (Math.round((angles[i] || 0) * 10) / 10 !== first) return { isUniform: false, value: null };
+        }
+        return { isUniform: true, value: first };
+    }
+
+    const pitchUniform = getAngleUniform(eulers.map(e => e.pitch));
+    const yawUniform = getAngleUniform(eulers.map(e => e.yaw));
+    const rollUniform = getAngleUniform(eulers.map(e => e.roll));
+
+    if (rotPitchInput) {
+        if (pitchUniform.isUniform && pitchUniform.value !== null) {
+            rotPitchInput.value = pitchUniform.value;
+            rotPitchInput.placeholder = '0';
+        } else {
+            rotPitchInput.value = '';
+            rotPitchInput.placeholder = 'Varied';
+        }
+    }
+    if (rotYawInput) {
+        if (yawUniform.isUniform && yawUniform.value !== null) {
+            rotYawInput.value = yawUniform.value;
+            rotYawInput.placeholder = '0';
+        } else {
+            rotYawInput.value = '';
+            rotYawInput.placeholder = 'Varied';
+        }
+    }
+    if (rotRollInput) {
+        if (rollUniform.isUniform && rollUniform.value !== null) {
+            rotRollInput.value = rollUniform.value;
+            rotRollInput.placeholder = '0';
+        } else {
+            rotRollInput.value = '';
+            rotRollInput.placeholder = 'Varied';
+        }
+    }
 
     // Setup section checkbox listeners and default greyed-out states
     const sections = [
@@ -1192,7 +1885,12 @@ function showEntityEditorModal() {
         { chkId: 'entity-edit-skill', secId: 'entity-skill-section' },
         { chkId: 'entity-edit-capture', secId: 'entity-capture-section' },
         { chkId: 'entity-edit-factory', secId: 'entity-factory-section' },
-        { chkId: 'entity-edit-rotation', secId: 'entity-rotation-section' }
+        { chkId: 'entity-edit-rotation', secId: 'entity-rotation-section' },
+        { chkId: 'entity-edit-player-controlled', secId: 'entity-player-controlled-section' },
+        { chkId: 'entity-edit-loadout', secId: 'entity-loadout-section' },
+        { chkId: 'entity-edit-livery', secId: 'entity-livery-section' },
+        { chkId: 'entity-edit-stats', secId: 'entity-stats-section' },
+        { chkId: 'entity-edit-waypoints', secId: 'entity-waypoints-section' }
     ];
 
     sections.forEach(({ chkId, secId }) => {
@@ -1208,7 +1906,7 @@ function showEntityEditorModal() {
         newChk.addEventListener('change', () => setSectionState(newChk, sec));
     });
 
-    // Cancel button (clone to avoid duplicate listeners)
+    // Cancel button
     const cancelBtn = document.getElementById('btn-entity-edit-cancel');
     const newCancelBtn = cancelBtn.cloneNode(true);
     cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
@@ -1216,7 +1914,7 @@ function showEntityEditorModal() {
         document.getElementById('entity-editor-modal').classList.remove('show');
     });
 
-    // Apply button (clone to avoid duplicate listeners)
+    // Apply button
     const applyBtn = document.getElementById('btn-entity-edit-apply');
     const newApplyBtn = applyBtn.cloneNode(true);
     applyBtn.parentNode.replaceChild(newApplyBtn, applyBtn);
@@ -1226,21 +1924,22 @@ function showEntityEditorModal() {
 async function applyEntityEdits() {
     const selectedEntities = Array.from(appState.get('selectedEntities'));
     const renameEnabled = document.getElementById('entity-edit-rename').checked;
-    const factionEnabled = document.getElementById('entity-edit-faction').checked;
-    const holdposEnabled = document.getElementById('entity-edit-holdposition').checked;
     const editFaction = document.getElementById('entity-edit-faction').checked;
     const newFaction = document.getElementById('entity-faction-value').value;
     const editHoldPosition = document.getElementById('entity-edit-holdposition').checked;
     const holdPositionValue = document.getElementById('entity-holdposition-value').checked ? 1 : 0;
-    const editRotation = document.getElementById('entity-edit-rotation').checked;
     const editSkill = document.getElementById('entity-edit-skill').checked;
-    const skillValue = parseFloat(document.getElementById('entity-skill-value').value) || 1;
+    const skillInputVal = document.getElementById('entity-skill-value').value;
     const editCapture = document.getElementById('entity-edit-capture').checked;
-    const capOverrideEnabled = document.getElementById('entity-cap-override-chk').checked;
-    const capValue = parseFloat(document.getElementById('entity-cap-value').value) || 0;
+    const capStrInputVal = document.getElementById('entity-cap-str-val').value;
+    const capDefInputVal = document.getElementById('entity-cap-def-val').value;
+    const indInput = document.getElementById('entity-indestructible-val');
+    const indChecked = indInput ? indInput.checked : false;
+    const indIndeterminate = indInput ? indInput.indeterminate : false;
     const editFactory = document.getElementById('entity-edit-factory').checked;
     const factoryTypeVal = document.getElementById('entity-factory-type-value').value;
-    const factoryTimeVal = parseFloat(document.getElementById('entity-factory-time-value').value) || 60;
+    const factoryTimeInputVal = document.getElementById('entity-factory-time-value').value;
+    const editRotation = document.getElementById('entity-edit-rotation').checked;
 
     let quaternion = null;
     if (editRotation) {
@@ -1248,8 +1947,9 @@ async function applyEntityEdits() {
         const yaw = parseFloat(document.getElementById('entity-rot-yaw').value) || 0;
         const roll = parseFloat(document.getElementById('entity-rot-roll').value) || 0;
 
-        // Use geometry-utils (assuming they are globally available from script tag)
-        if (typeof eulerToQuaternion === 'function') {
+        if (typeof window.eulerToQuaternion === 'function') {
+            quaternion = window.eulerToQuaternion(pitch, yaw, roll);
+        } else if (typeof eulerToQuaternion === 'function') {
             quaternion = eulerToQuaternion(pitch, yaw, roll);
         } else {
             console.error('eulerToQuaternion not found! Check geometry-utils.js loading.');
@@ -1266,23 +1966,57 @@ async function applyEntityEdits() {
     try {
         showLoading(true);
 
-        // Get all existing entity names to avoid duplicates
+        const editRotation = document.getElementById('entity-edit-rotation') ? document.getElementById('entity-edit-rotation').checked : false;
+        const rotPitchInputVal = document.getElementById('entity-rot-pitch') ? document.getElementById('entity-rot-pitch').value : '';
+        const rotYawInputVal = document.getElementById('entity-rot-yaw') ? document.getElementById('entity-rot-yaw').value : '';
+        const rotRollInputVal = document.getElementById('entity-rot-roll') ? document.getElementById('entity-rot-roll').value : '';
+
+        const editPlayerControlled = document.getElementById('entity-edit-player-controlled') ? document.getElementById('entity-edit-player-controlled').checked : false;
+        const playerControlledVal = document.getElementById('entity-player-controlled-val') ? document.getElementById('entity-player-controlled-val').checked : false;
+        const playerPriorityVal = document.getElementById('entity-player-priority-val') ? parseInt(document.getElementById('entity-player-priority-val').value) || 0 : 0;
+
+        const editLoadout = document.getElementById('entity-edit-loadout') ? document.getElementById('entity-edit-loadout').checked : false;
+        const editLivery = document.getElementById('entity-edit-livery') ? document.getElementById('entity-edit-livery').checked : false;
+        const liveryVal = document.getElementById('entity-livery-val') ? document.getElementById('entity-livery-val').value : '1';
+
+        const editStats = document.getElementById('entity-edit-stats') ? document.getElementById('entity-edit-stats').checked : false;
+        const fuelVal = document.getElementById('entity-fuel-val') ? parseFloat(document.getElementById('entity-fuel-val').value) : 1.0;
+        const skillSliderVal = document.getElementById('entity-skill-slider-val') ? parseFloat(document.getElementById('entity-skill-slider-val').value) : 0.5;
+        const braveryVal = document.getElementById('entity-bravery-val') ? parseFloat(document.getElementById('entity-bravery-val').value) : 0.5;
+        const startingSpeedVal = document.getElementById('entity-starting-speed-val') ? parseInt(document.getElementById('entity-starting-speed-val').value) || 0 : 0;
+
+        const editWaypoints = document.getElementById('entity-edit-waypoints') ? document.getElementById('entity-edit-waypoints').checked : false;
+        const modalLoadoutSlots = window._currentModalLoadoutSlots || [];
+        const modalWaypoints = window._currentModalWaypoints || [];
+
+        let quaternion = null;
+        if (editRotation && rotPitchInputVal !== '' && rotYawInputVal !== '' && rotRollInputVal !== '') {
+            const pitch = parseFloat(rotPitchInputVal) || 0;
+            const yaw = parseFloat(rotYawInputVal) || 0;
+            const roll = parseFloat(rotRollInputVal) || 0;
+            if (typeof window.eulerToQuaternion === 'function') {
+                quaternion = window.eulerToQuaternion(pitch, yaw, roll);
+            }
+        }
+
+        // Track all existing entity names to prevent naming collisions
         const allEntityNames = new Set();
-        ['aircraft', 'vehicles', 'ships', 'buildings', 'scenery'].forEach(category => {
+        ['aircraft', 'vehicles', 'ships', 'buildings', 'scenery', 'missiles'].forEach(category => {
             if (currentMission[category]) {
                 currentMission[category].forEach(e => allEntityNames.add(e.UniqueName));
             }
         });
 
         let updatedCount = 0;
-        let holdposSkipped = 0;
+        let multiRenameCounter = parseInt(document.getElementById('entity-start-number').value) || 1;
+        const isSingleRename = (selectedEntities.length === 1);
+        const userEnteredName = (document.getElementById('entity-base-name').value || '').trim();
 
         for (let entityName of selectedEntities) {
-            // Find entity in mission
             let entity = null;
             let category = null;
 
-            for (let cat of ['aircraft', 'vehicles', 'ships', 'buildings', 'scenery']) {
+            for (let cat of ['aircraft', 'vehicles', 'ships', 'buildings', 'scenery', 'missiles']) {
                 if (currentMission[cat]) {
                     entity = currentMission[cat].find(e => e.UniqueName === entityName);
                     if (entity) {
@@ -1294,48 +2028,53 @@ async function applyEntityEdits() {
 
             if (!entity) continue;
 
-            // Apply rename
+            // 1. Rename (Applies to all selected entities)
             if (renameEnabled) {
-                const baseName = document.getElementById('entity-base-name').value || 'Unit';
-                const startNumber = parseInt(document.getElementById('entity-start-number').value) || 1;
-                const currentIndex = selectedEntities.indexOf(entityName);
                 const oldName = entity.UniqueName;
+                let newName = '';
 
-                let newName = `${baseName}_${startNumber + currentIndex}`;
-                let counter = startNumber + currentIndex;
+                if (isSingleRename) {
+                    // Single entity rename: Use exact user input or keep old name if empty
+                    const targetBase = userEnteredName || oldName;
+                    newName = targetBase;
+                    let counter = 1;
+                    while (allEntityNames.has(newName) && newName !== oldName) {
+                        newName = `${targetBase}_${counter}`;
+                        counter++;
+                    }
+                } else {
+                    // Multi entity rename: Append incrementing number starting from Starting Number
+                    const baseName = userEnteredName || 'Unit';
+                    let candidateName = `${baseName}_${multiRenameCounter}`;
 
-                // Ensure unique name
-                while (allEntityNames.has(newName) && newName !== oldName) {
-                    counter++;
-                    newName = `${baseName}_${counter}`;
+                    while (allEntityNames.has(candidateName) && candidateName !== oldName) {
+                        multiRenameCounter++;
+                        candidateName = `${baseName}_${multiRenameCounter}`;
+                    }
+
+                    newName = candidateName;
+                    multiRenameCounter++;
                 }
 
-                // Update references in objectives and outcomes BEFORE renaming
+                // Update objective/outcome string references
                 if (currentMission.objectives) {
-                    // Update references in Objectives Data arrays
                     if (currentMission.objectives.Objectives) {
                         currentMission.objectives.Objectives.forEach(obj => {
                             if (obj.Data && Array.isArray(obj.Data)) {
                                 obj.Data.forEach(dataEntry => {
-                                    // Match exact string only
                                     if (dataEntry.StringValue === oldName) {
                                         dataEntry.StringValue = newName;
-                                        console.log(`[Rename] Updated objective "${obj.UniqueName}" Data reference: ${oldName} -> ${newName}`);
                                     }
                                 });
                             }
                         });
                     }
-
-                    // Update references in Outcomes Data arrays
                     if (currentMission.objectives.Outcomes) {
                         currentMission.objectives.Outcomes.forEach(out => {
                             if (out.Data && Array.isArray(out.Data)) {
                                 out.Data.forEach(dataEntry => {
-                                    // Match exact string only
                                     if (dataEntry.StringValue === oldName) {
                                         dataEntry.StringValue = newName;
-                                        console.log(`[Rename] Updated outcome "${out.UniqueName}" Data reference: ${oldName} -> ${newName}`);
                                     }
                                 });
                             }
@@ -1347,43 +2086,123 @@ async function applyEntityEdits() {
                 allEntityNames.add(newName);
             }
 
-            // Apply faction change
-            if (editFaction) {
+            // 2. Faction change (Applies to all selected entities)
+            if (editFaction && newFaction !== '__VARIED__') {
                 entity.faction = newFaction;
-                console.log(`[Faction] Changed ${entity.UniqueName} faction to ${newFaction}`);
             }
 
-            // Apply holdPosition (only for non-buildings)
+            // 3. Hold Position (Applies ONLY to aircraft, vehicles, ships)
             if (editHoldPosition) {
-                if (category !== 'buildings' && category !== 'scenery') {
-                    if (['aircraft', 'vehicles', 'ships'].includes(category)) {
-                        entity.HoldPosition = holdPositionValue;
-                    }
-                } else {
-                    holdposSkipped++;
+                if (['aircraft', 'vehicles', 'ships'].includes(category)) {
+                    entity.HoldPosition = holdPositionValue;
                 }
             }
 
-            if (editRotation) {
-                entity.Rotation = [quaternion.x, quaternion.y, quaternion.z, quaternion.w];
-            }
-
+            // 4. Skill Level (Applies ONLY to non-aircraft vehicles and ships)
             if (editSkill) {
-                entity.skill = skillValue;
+                if (['vehicles', 'ships'].includes(category)) {
+                    const skillNum = parseFloat(skillInputVal);
+                    if (!isNaN(skillNum)) {
+                        entity.skill = skillNum;
+                    }
+                }
             }
 
+            // 5. Capture Strength, Capture Defense & Indestructible
             if (editCapture) {
-                entity.CaptureStrength = {
-                    IsOverride: capOverrideEnabled,
-                    Value: capValue
-                };
+                // Apply Capture Strength
+                if (capStrInputVal !== '' && !isNaN(parseFloat(capStrInputVal))) {
+                    const newStrVal = parseFloat(capStrInputVal);
+                    const defaultStr = category === 'vehicles' ? 1.0 : 0.0;
+                    entity.CaptureStrength = {
+                        IsOverride: (newStrVal !== defaultStr),
+                        Value: newStrVal
+                    };
+                }
+
+                // Apply Capture Defense
+                if (capDefInputVal !== '' && !isNaN(parseFloat(capDefInputVal))) {
+                    const newDefVal = parseFloat(capDefInputVal);
+                    const defaultDef = category === 'vehicles' ? 1.0 : 0.0;
+                    entity.CaptureDefense = {
+                        IsOverride: (newDefVal !== defaultDef),
+                        Value: newDefVal
+                    };
+                }
+
+                // Apply Indestructible (ONLY for buildings and scenery)
+                if (['buildings', 'scenery'].includes(category)) {
+                    if (!indIndeterminate) {
+                        entity.indestructible = indChecked;
+                    }
+                }
             }
 
-            if (editFactory && category === 'buildings') {
-                entity.factoryOptions = {
-                    productionType: factoryTypeVal,
-                    productionTime: factoryTimeVal
-                };
+            // 6. Factory Options (Applies ONLY to buildings/factories)
+            if (editFactory) {
+                if (category === 'buildings') {
+                    const prodTimeNum = parseFloat(factoryTimeInputVal);
+                    entity.factoryOptions = {
+                        productionType: factoryTypeVal !== undefined ? factoryTypeVal : '',
+                        productionTime: !isNaN(prodTimeNum) ? prodTimeNum : 60
+                    };
+                }
+            }
+
+            // 7. Rotation (Applies to all selected entities)
+            if (editRotation && quaternion) {
+                entity.Rotation = [quaternion.x, quaternion.y, quaternion.z, quaternion.w];
+                if (entity.rotation && typeof entity.rotation === 'object') {
+                    entity.rotation = { x: quaternion.x, y: quaternion.y, z: quaternion.z, w: quaternion.w };
+                }
+            }
+
+            // 8. Player Controlled (Aircraft only)
+            if (editPlayerControlled && category === 'aircraft') {
+                entity.playerControlled = playerControlledVal;
+                entity.playerControlledPriority = playerPriorityVal;
+            }
+
+            // 9. Aircraft Loadout (Aircraft only)
+            if (editLoadout && category === 'aircraft') {
+                const acType = entity.type || '';
+                const slotInputs = Array.from(document.querySelectorAll(`.ac-slot-input[data-ac-type="${acType}"]`));
+                const typeHasChanges = slotInputs.some(inp => inp.dataset.touched === 'true');
+
+                if (typeHasChanges && slotInputs.length > 0) {
+                    const existingSelected = (entity.savedLoadout && Array.isArray(entity.savedLoadout.Selected)) ? entity.savedLoadout.Selected : [];
+                    const newSelected = slotInputs.map((inp, sIdx) => {
+                        if (inp.dataset.touched === 'true') {
+                            return { Key: inp.value };
+                        } else {
+                            const existingKey = (existingSelected[sIdx] && existingSelected[sIdx].Key !== undefined) ? existingSelected[sIdx].Key : '';
+                            return { Key: existingKey };
+                        }
+                    });
+                    entity.savedLoadout = { Selected: newSelected };
+                }
+            }
+
+            // 10. Aircraft Livery (Aircraft only)
+            if (editLivery && category === 'aircraft') {
+                entity.livery = liveryVal !== '' ? liveryVal : '1';
+            }
+
+            // 11. Entity Stats (Aircraft & Missiles)
+            if (editStats) {
+                if (category === 'aircraft') {
+                    entity.fuel = fuelVal;
+                    entity.skill = skillSliderVal;
+                    entity.bravery = braveryVal;
+                    entity.startingSpeed = startingSpeedVal;
+                } else if (category === 'missiles') {
+                    entity.startingSpeed = startingSpeedVal;
+                }
+            }
+
+            // 12. Waypoints (Ships & Vehicles)
+            if (editWaypoints && ['vehicles', 'ships'].includes(category)) {
+                entity.waypoints = JSON.parse(JSON.stringify(modalWaypoints));
             }
 
             updatedCount++;
@@ -1396,9 +2215,6 @@ async function applyEntityEdits() {
         await loadMission();
 
         let message = `Successfully updated ${updatedCount} entities`;
-        if (holdposSkipped > 0) {
-            message += ` (holdPosition skipped for ${holdposSkipped} buildings/scenery)`;
-        }
         showNotification(message, 'success');
         document.getElementById('entity-editor-modal').classList.remove('show');
         appState.clearSelection();

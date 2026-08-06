@@ -315,18 +315,18 @@
         <div class="flex-1 overflow-y-auto pr-1 my-2">
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 <!-- Rename Entities -->
-                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                <div id="card-rename" class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
                     <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
                         <input type="checkbox" id="entity-edit-rename" class="w-4 h-4 rounded">
                         <span class="font-semibold text-sm">Rename Entities</span>
                     </label>
                     <div id="entity-rename-section" class="space-y-2 transition-opacity">
                         <div>
-                            <label class="block text-xs text-text-secondary mb-1">Base Name</label>
+                            <label id="entity-base-name-label" class="block text-xs text-text-secondary mb-1">Unique Name</label>
                             <input type="text" id="entity-base-name" placeholder="e.g., Unit"
                                 class="w-full px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
                         </div>
-                        <div>
+                        <div id="entity-start-num-container">
                             <label class="block text-xs text-text-secondary mb-1">Starting Number</label>
                             <input type="number" id="entity-start-number" value="1" min="1"
                                 class="w-full px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
@@ -335,7 +335,7 @@
                 </div>
 
                 <!-- Change Faction -->
-                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                <div id="card-faction" class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
                     <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
                         <input type="checkbox" id="entity-edit-faction" class="w-4 h-4 rounded">
                         <span class="font-semibold text-sm">Change Faction</span>
@@ -345,31 +345,32 @@
                         <select id="entity-faction-value" class="w-full px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
                             <option value="Boscali">Boscali (BDF)</option>
                             <option value="Primeva">Primeva (PALA)</option>
-                            <option value="Neutral">Neutral</option>
+                            <option value="">Neutral</option>
                         </select>
                     </div>
                 </div>
 
                 <!-- Change Hold Position -->
-                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                <div id="card-holdposition" class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
                     <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
                         <input type="checkbox" id="entity-edit-holdposition" class="w-4 h-4 rounded">
                         <span class="font-semibold text-sm">Hold Position</span>
-                        <span id="holdposition-applicable-count" class="text-text-secondary text-[11px] ml-auto">(0 applicable)</span>
+                        <span id="holdposition-applicable-count" class="text-text-secondary text-[11px] ml-auto"></span>
                     </label>
                     <div id="entity-holdposition-section" class="mt-1 p-2 bg-bg-secondary rounded border border-gray-700/80 transition-opacity">
                         <div class="flex items-center gap-2">
                             <input type="checkbox" id="entity-holdposition-value" class="w-4 h-4 rounded">
-                            <label for="entity-holdposition-value" class="text-xs font-medium">Enable Hold Position</label>
+                            <label for="entity-holdposition-value" class="text-xs font-medium cursor-pointer">Enable Hold Position</label>
                         </div>
                     </div>
                 </div>
 
                 <!-- Skill Level -->
-                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                <div id="card-skill" class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
                     <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
                         <input type="checkbox" id="entity-edit-skill" class="w-4 h-4 rounded">
                         <span class="font-semibold text-sm">Change Skill Level</span>
+                        <span id="skill-applicable-count" class="text-text-secondary text-[11px] ml-auto"></span>
                     </label>
                     <div id="entity-skill-section" class="mt-1 transition-opacity">
                         <label class="block text-xs text-text-secondary mb-1">Rating (1 - 10)</label>
@@ -377,28 +378,36 @@
                     </div>
                 </div>
 
-                <!-- Capture Strength Override -->
-                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                <!-- Capture & Durability -->
+                <div id="card-capture" class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
                     <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
                         <input type="checkbox" id="entity-edit-capture" class="w-4 h-4 rounded">
-                        <span class="font-semibold text-sm">Capture Strength</span>
+                        <span class="font-semibold text-sm">Capture & Durability</span>
                     </label>
                     <div id="entity-capture-section" class="mt-1 space-y-2 transition-opacity">
-                        <div class="flex items-center gap-2">
-                            <label class="flex items-center gap-1 text-xs cursor-pointer shrink-0">
-                                <input type="checkbox" id="entity-cap-override-chk" onchange="document.getElementById('entity-cap-value').disabled = !this.checked">
-                                <span>Override</span>
-                            </label>
-                            <input type="number" step="0.1" id="entity-cap-value" value="0.0" disabled class="flex-1 px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] text-text-secondary mb-0.5">Capture Strength</label>
+                                <input type="number" step="0.1" id="entity-cap-str-val" value="0.0" class="w-full px-2.5 py-1 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] text-text-secondary mb-0.5">Capture Defense</label>
+                                <input type="number" step="0.1" id="entity-cap-def-val" value="0.0" class="w-full px-2.5 py-1 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                            </div>
+                        </div>
+                        <div id="entity-indestructible-row" class="pt-1.5 flex items-center gap-2 border-t border-gray-700/50">
+                            <input type="checkbox" id="entity-indestructible-val" class="w-4 h-4 rounded">
+                            <label for="entity-indestructible-val" class="text-xs font-medium cursor-pointer">Indestructible</label>
                         </div>
                     </div>
                 </div>
 
                 <!-- Factory Options -->
-                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                <div id="card-factory" class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
                     <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
                         <input type="checkbox" id="entity-edit-factory" class="w-4 h-4 rounded">
                         <span class="font-semibold text-sm">Factory Options</span>
+                        <span id="factory-applicable-count" class="text-text-secondary text-[11px] ml-auto"></span>
                     </label>
                     <div id="entity-factory-section" class="space-y-1.5 transition-opacity">
                         <div>
@@ -413,8 +422,128 @@
                     </div>
                 </div>
 
+                <!-- Player Controlled Card (Aircraft) -->
+                <div id="card-player-controlled" class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                    <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
+                        <input type="checkbox" id="entity-edit-player-controlled" class="w-4 h-4 rounded">
+                        <span class="font-semibold text-sm">Player Controlled</span>
+                        <span id="player-controlled-applicable-count" class="text-text-secondary text-[11px] ml-auto"></span>
+                    </label>
+                    <div id="entity-player-controlled-section" class="space-y-2 transition-opacity">
+                        <div class="flex items-center gap-2 p-1.5 bg-bg-secondary rounded border border-gray-700/80">
+                            <input type="checkbox" id="entity-player-controlled-val" class="w-4 h-4 rounded">
+                            <label for="entity-player-controlled-val" class="text-xs font-medium cursor-pointer">Player Controlled</label>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-text-secondary mb-0.5">Priority</label>
+                            <input type="number" id="entity-player-priority-val" value="0" min="0" class="w-full px-2.5 py-1 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Livery Card (Aircraft) -->
+                <div id="card-livery" class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                    <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
+                        <input type="checkbox" id="entity-edit-livery" class="w-4 h-4 rounded">
+                        <span class="font-semibold text-sm">Aircraft Livery</span>
+                        <span id="livery-applicable-count" class="text-text-secondary text-[11px] ml-auto"></span>
+                    </label>
+                    <div id="entity-livery-section" class="space-y-1.5 transition-opacity">
+                        <div>
+                            <label class="block text-[11px] text-text-secondary mb-0.5">Livery ID / Texture</label>
+                            <input type="text" id="entity-livery-val" value="1" placeholder="e.g., 1" class="w-full px-2.5 py-1 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <div>
+                                <label class="block text-[10px] text-text-secondary mb-0.5">Type (Read-only)</label>
+                                <input type="text" id="entity-livery-type-val" disabled value="N/A" class="w-full px-2 py-0.5 bg-gray-800 border border-gray-700 rounded text-[11px] text-gray-400 cursor-not-allowed">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-text-secondary mb-0.5">Name (Read-only)</label>
+                                <input type="text" id="entity-livery-name-val" disabled value="N/A" class="w-full px-2 py-0.5 bg-gray-800 border border-gray-700 rounded text-[11px] text-gray-400 cursor-not-allowed">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Stats Card (Aircraft & Missiles) -->
+                <div id="card-stats" class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                    <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
+                        <input type="checkbox" id="entity-edit-stats" class="w-4 h-4 rounded">
+                        <span class="font-semibold text-sm">Entity Stats</span>
+                        <span id="stats-applicable-count" class="text-text-secondary text-[11px] ml-auto"></span>
+                    </label>
+                    <div id="entity-stats-section" class="space-y-2 transition-opacity">
+                        <div id="row-stats-fuel">
+                            <div class="flex justify-between items-center text-[11px] text-text-secondary mb-0.5">
+                                <span>Fuel</span>
+                                <span id="entity-fuel-display" class="font-mono text-text-primary">1.0</span>
+                            </div>
+                            <input type="range" id="entity-fuel-val" min="0" max="1" step="0.05" value="1" class="w-full h-1.5 bg-bg-secondary rounded cursor-pointer">
+                        </div>
+                        <div id="row-stats-skill">
+                            <div class="flex justify-between items-center text-[11px] text-text-secondary mb-0.5">
+                                <span>Skill</span>
+                                <span id="entity-skill-display" class="font-mono text-text-primary">0.5</span>
+                            </div>
+                            <input type="range" id="entity-skill-slider-val" min="0" max="1" step="0.05" value="0.5" class="w-full h-1.5 bg-bg-secondary rounded cursor-pointer">
+                        </div>
+                        <div id="row-stats-bravery">
+                            <div class="flex justify-between items-center text-[11px] text-text-secondary mb-0.5">
+                                <span>Bravery</span>
+                                <span id="entity-bravery-display" class="font-mono text-text-primary">0.5</span>
+                            </div>
+                            <input type="range" id="entity-bravery-val" min="0" max="1" step="0.05" value="0.5" class="w-full h-1.5 bg-bg-secondary rounded cursor-pointer">
+                        </div>
+                        <div id="row-stats-starting-speed">
+                            <label class="block text-[11px] text-text-secondary mb-0.5">Starting Speed (m/s)</label>
+                            <input type="number" id="entity-starting-speed-val" value="0" min="0" class="w-full px-2.5 py-1 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                        </div>
+                        <div id="row-stats-target-unit">
+                            <label class="block text-[10px] text-text-secondary mb-0.5">Target Unit (Read-only)</label>
+                            <input type="text" id="entity-target-unit-val" disabled value="" class="w-full px-2 py-0.5 bg-gray-800 border border-gray-700 rounded text-[11px] text-gray-400 cursor-not-allowed">
+                        </div>
+                        <div id="row-stats-guiding-unit">
+                            <label class="block text-[10px] text-text-secondary mb-0.5">Guiding Unit (Read-only)</label>
+                            <input type="text" id="entity-guiding-unit-val" disabled value="" class="w-full px-2 py-0.5 bg-gray-800 border border-gray-700 rounded text-[11px] text-gray-400 cursor-not-allowed">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loadout Card (Aircraft) -->
+                <div id="card-loadout" class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between md:col-span-2">
+                    <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
+                        <input type="checkbox" id="entity-edit-loadout" class="w-4 h-4 rounded">
+                        <span class="font-semibold text-sm">Aircraft Loadout</span>
+                        <span id="loadout-applicable-count" class="text-text-secondary text-[11px] ml-auto"></span>
+                    </label>
+                    <div id="entity-loadout-section" class="space-y-2 transition-opacity">
+                        <div id="entity-loadout-types-container" class="space-y-3 max-h-72 overflow-y-auto pr-1">
+                            <!-- Dynamic aircraft type loadout cards populated via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Waypoints Card (Ships & Vehicles) -->
+                <div id="card-waypoints" class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between md:col-span-2 lg:col-span-3">
+                    <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
+                        <input type="checkbox" id="entity-edit-waypoints" class="w-4 h-4 rounded">
+                        <span class="font-semibold text-sm">Waypoints</span>
+                        <span id="waypoints-applicable-count" class="text-text-secondary text-[11px] ml-auto"></span>
+                    </label>
+                    <div id="entity-waypoints-section" class="space-y-2 transition-opacity">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-text-secondary">Route Waypoints</span>
+                            <button type="button" id="btn-add-modal-waypoint" class="px-2 py-0.5 text-[10px] bg-green-600 hover:bg-green-500 text-white rounded">+ Add Waypoint</button>
+                        </div>
+                        <div id="entity-waypoints-container" class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                            <!-- Dynamic Waypoint Cards inserted via JS -->
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Rotation Card (Full Width Span across Columns) -->
-                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm md:col-span-2 lg:col-span-3 flex flex-col justify-between">
+                <div id="card-rotation" class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm md:col-span-2 lg:col-span-3 flex flex-col justify-between">
                     <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
                         <input type="checkbox" id="entity-edit-rotation" class="w-4 h-4 rounded">
                         <span class="font-semibold text-sm">Rotation (Euler Angles)</span>
