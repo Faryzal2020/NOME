@@ -175,8 +175,15 @@ function generateUniqueGroupName(arg1, arg2 = "Group") {
     } else if (typeof arg1 === 'string' && arg1.trim() !== '') {
         baseName = arg1;
         if (Array.isArray(arg2)) allObjects = arg2;
-    } else if (Array.isArray(window.sceneryObjects)) {
+    } else if (typeof window !== 'undefined' && Array.isArray(window.sceneryObjects)) {
         allObjects = window.sceneryObjects;
+    }
+
+    // Group names cannot contain underscores because group names are defined as the text between g- and the first underscore.
+    // Sanitize baseName by removing g- prefix and any underscores.
+    let sanitizedBase = baseName.replace(/^g-/, '').replace(/_/g, '');
+    if (!sanitizedBase || sanitizedBase.trim() === '') {
+        sanitizedBase = 'Group';
     }
 
     const usedGroupNames = new Set();
@@ -192,9 +199,9 @@ function generateUniqueGroupName(arg1, arg2 = "Group") {
         }
     });
 
-    // Parse the baseName to extract any trailing number
+    // Parse the sanitizedBase to extract any trailing number
     // e.g., "PlatformCircle1" -> base: "PlatformCircle", startNumber: 1
-    const numberMatch = baseName.match(/^(.+?)(\d+)$/);
+    const numberMatch = sanitizedBase.match(/^(.+?)(\d+)$/);
     let actualBase;
     let counter;
 
@@ -204,12 +211,11 @@ function generateUniqueGroupName(arg1, arg2 = "Group") {
         counter = parseInt(numberMatch[2], 10) + 1; // Start from the next number
     } else {
         // baseName has no trailing number
-        actualBase = baseName;
+        actualBase = sanitizedBase;
         counter = 1;
     }
 
-    // Note: Group names cannot contain underscores due to parseGroupName regex /^g-([^_]+)_/
-    // So we use "Group1", "Group2", etc. instead of "Group_1"
+    // Group names cannot contain underscores due to parseGroupName regex /^g-([^_]+)_/
     let candidate = `${actualBase}${counter}`;
 
     while (usedGroupNames.has(candidate)) {
@@ -220,7 +226,18 @@ function generateUniqueGroupName(arg1, arg2 = "Group") {
     return candidate;
 }
 
-window.parseGroupName = parseGroupName;
-window.generateDuplicateName = generateDuplicateName;
-window.nameExists = nameExists;
-window.generateUniqueGroupName = generateUniqueGroupName;
+if (typeof window !== 'undefined') {
+    window.parseGroupName = parseGroupName;
+    window.generateDuplicateName = generateDuplicateName;
+    window.nameExists = nameExists;
+    window.generateUniqueGroupName = generateUniqueGroupName;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+        parseGroupName,
+        generateDuplicateName,
+        nameExists,
+        generateUniqueGroupName
+    };
+}

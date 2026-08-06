@@ -1559,6 +1559,7 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         <button class="save-btn text-[11px] py-1.5 px-2" style="background: #ff4444;" onclick="handleDeleteSelectedObjects()">🗑️ Delete (${objects.length})</button>
                         <button class="save-btn text-[11px] py-1.5 px-2" style="background: #9b59b6;" onclick="handleRenameGroupMulti()">✏️ Rename Group</button>
                         <button class="save-btn text-[11px] py-1.5 px-2" style="background: #e67e22;" onclick="handleSaveAsPrefabMulti()">💾 Save as Prefab</button>
+                        <button class="save-btn text-[11px] py-1.5 px-2 col-span-2" style="background: #2196F3;" onclick="handleExtendWithPitchMulti()">📐 Extend with Pitch (${objects.filter(o => o.type === 'Platform_flat').length})</button>
                     </div>
                     <button class="btn-secondary w-full text-xs py-1.5" onclick="window.selectObject(null, false)">Clear Selection</button>
                 </div>
@@ -2350,8 +2351,8 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
         function saveChanges() {
             if (!selectedObject) return;
             
-            // Abort if not in single-selection view (the rotation pitch input doesn't exist in multi-selection)
-            if (!document.getElementById('prop-rot-pitch')) return;
+            // Abort if not in single-selection view (prop-uniquename is only present in single-object properties view)
+            if (!document.getElementById('prop-uniquename')) return;
 
             try {
                 const category = getEntityCategory(selectedObject);
@@ -2359,23 +2360,43 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 const defaultCapVal = isVehicle ? 1.0 : 0.0;
 
                 // Get values from form (in degrees)
-                const pitch = parseFloat(document.getElementById('prop-rot-pitch').value);
-                const yaw = parseFloat(document.getElementById('prop-rot-yaw').value);
-                const roll = parseFloat(document.getElementById('prop-rot-roll').value);
+                const pitchInput = document.getElementById('prop-rot-pitch');
+                const yawInput = document.getElementById('prop-rot-yaw');
+                const rollInput = document.getElementById('prop-rot-roll');
+                
+                const pitch = pitchInput ? parseFloat(pitchInput.value) || 0 : 0;
+                const yaw = yawInput ? parseFloat(yawInput.value) || 0 : 0;
+                const roll = rollInput ? parseFloat(rollInput.value) || 0 : 0;
 
                 // Convert Euler (degrees) to Quaternion using Unity formula
                 const quat = eulerToQuaternion(pitch, yaw, roll);
 
                 // Update object data
-                selectedObject.UniqueName = document.getElementById('prop-uniquename').value;
-                selectedObject.type = document.getElementById('prop-type').value;
-                selectedObject.faction = document.getElementById('prop-faction').value;
-                selectedObject.globalPosition.x = parseFloat(document.getElementById('prop-pos-x').value);
-                selectedObject.globalPosition.y = parseFloat(document.getElementById('prop-pos-y').value);
-                selectedObject.globalPosition.z = parseFloat(document.getElementById('prop-pos-z').value);
+                const uniqueNameInput = document.getElementById('prop-uniquename');
+                if (uniqueNameInput) selectedObject.UniqueName = uniqueNameInput.value;
+
+                const typeInput = document.getElementById('prop-type');
+                if (typeInput) selectedObject.type = typeInput.value;
+
+                const factionInput = document.getElementById('prop-faction');
+                if (factionInput) selectedObject.faction = factionInput.value;
+
+                const posXInput = document.getElementById('prop-pos-x');
+                if (posXInput && !isNaN(parseFloat(posXInput.value))) selectedObject.globalPosition.x = parseFloat(posXInput.value);
+
+                const posYInput = document.getElementById('prop-pos-y');
+                if (posYInput && !isNaN(parseFloat(posYInput.value))) selectedObject.globalPosition.y = parseFloat(posYInput.value);
+
+                const posZInput = document.getElementById('prop-pos-z');
+                if (posZInput && !isNaN(parseFloat(posZInput.value))) selectedObject.globalPosition.z = parseFloat(posZInput.value);
+
                 selectedObject.rotation = quat;
-                selectedObject.indestructible = document.getElementById('prop-indestructible').checked;
-                selectedObject.spawnTiming = document.getElementById('prop-spawntiming').value;
+
+                const indestructibleInput = document.getElementById('prop-indestructible');
+                if (indestructibleInput) selectedObject.indestructible = indestructibleInput.checked;
+
+                const spawnTimingInput = document.getElementById('prop-spawntiming');
+                if (spawnTimingInput) selectedObject.spawnTiming = spawnTimingInput.value;
 
                 // Update Capture Overrides
                 const capStrChk = document.getElementById('prop-cap-str-chk');
@@ -2821,7 +2842,7 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             console.log("[Save] Update object data in memory before saving...");
             // Note: saveChanges() updates the specific fields of the Selected Object.
             // We should ensure that is committed if a form is open.
-            if (selectedObject && document.getElementById('properties-form').style.display !== 'none') {
+            if (selectedObject && document.getElementById('properties-form')?.style.display !== 'none' && document.getElementById('prop-uniquename')) {
                 saveChanges(); // Update the currently selected object's properties from the form
             }
 
@@ -3013,9 +3034,14 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             document.body.insertAdjacentHTML('beforeend', batchExtendModalHTML);
         }
 
-        // Extend with Pitch Handler
+        // Extend with Pitch Handlers
+        let isMultiExtendMode = false;
+        let multiExtendSourceObjects = [];
+
         function handleExtendWithPitch() {
             console.log("[ExtendWithPitch] Button clicked");
+            isMultiExtendMode = false;
+            multiExtendSourceObjects = [];
 
             if (!selectedObject) {
                 console.log("[ExtendWithPitch] No object selected");
@@ -3033,43 +3059,161 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
             // Show modal
             const modalOverlay = document.getElementById('extend-modal-overlay');
-            modalOverlay.style.display = 'flex';
+            if (modalOverlay) modalOverlay.style.display = 'flex';
+        }
+
+        function handleExtendWithPitchMulti() {
+            console.log("[ExtendWithPitchMulti] Multi button clicked");
+            const selectedList = window.selectedObjects || [];
+            const platformFlatObjects = selectedList.filter(o => o && o.type === 'Platform_flat');
+
+            if (platformFlatObjects.length === 0) {
+                console.log("[ExtendWithPitchMulti] No Platform_flat objects in multi-selection");
+                alert("No 'Platform_flat' objects found in current multi-selection.");
+                return;
+            }
+
+            isMultiExtendMode = true;
+            multiExtendSourceObjects = platformFlatObjects;
+
+            console.log(`[ExtendWithPitchMulti] Opening modal for ${platformFlatObjects.length} platforms`);
+
+            const modalOverlay = document.getElementById('extend-modal-overlay');
+            if (modalOverlay) modalOverlay.style.display = 'flex';
         }
 
         function closeExtendModal(confirmed) {
             const modalOverlay = document.getElementById('extend-modal-overlay');
-            modalOverlay.style.display = 'none';
+            if (modalOverlay) modalOverlay.style.display = 'none';
 
             if (!confirmed) {
                 console.log("[ExtendWithPitch] Cancelled");
+                isMultiExtendMode = false;
+                multiExtendSourceObjects = [];
                 return;
             }
 
-            console.log("[ExtendWithPitch] Confirmed - creating platform");
+            console.log("[ExtendWithPitch] Confirmed - creating platform(s)");
 
             const edgeDirection = document.getElementById('extend-edge-direction').value;
-            const angleOffset = parseFloat(document.getElementById('extend-angle-offset').value);
+            const angleOffset = parseFloat(document.getElementById('extend-angle-offset').value) || 0;
 
-            console.log(`[ExtendWithPitch] Edge: ${edgeDirection}, Angle: ${angleOffset}°`);
+            const connectFn = window.connectPlatformToEdge || (typeof connectPlatformToEdge === 'function' ? connectPlatformToEdge : null);
+            if (!connectFn) {
+                console.error("[ExtendWithPitch] connectPlatformToEdge is not available");
+                alert("Error: connectPlatformToEdge geometry function is missing.");
+                isMultiExtendMode = false;
+                multiExtendSourceObjects = [];
+                return;
+            }
+
+            const parseFn = window.parseGroupName || (typeof parseGroupName === 'function' ? parseGroupName : null);
+            const genGroupFn = window.generateUniqueGroupName || (typeof generateUniqueGroupName === 'function' ? generateUniqueGroupName : null);
+            const addGroupFn = window.addObjectToGroup || (typeof addObjectToGroup === 'function' ? addObjectToGroup : null);
+
+            // Handle Multi-Selection Mode
+            if (isMultiExtendMode && Array.isArray(multiExtendSourceObjects) && multiExtendSourceObjects.length > 0) {
+                console.log(`[ExtendWithPitchMulti] Processing ${multiExtendSourceObjects.length} selected platforms...`);
+                
+                const createdPlatforms = [];
+                const usedNames = new Set(sceneryObjects.map(obj => obj.UniqueName));
+
+                multiExtendSourceObjects.forEach(sourceObj => {
+                    if (!sourceObj || sourceObj.type !== 'Platform_flat') return;
+
+                    // Ensure source platform belongs to a group
+                    const parsed = parseFn ? parseFn(sourceObj.UniqueName) : { groupName: null, baseName: 'Platform_flat', number: null };
+                    let groupName = parsed.groupName;
+
+                    if (!groupName) {
+                        groupName = genGroupFn ? genGroupFn(sceneryObjects, 'Group') : 'Group1';
+                        console.log(`[ExtendWithPitchMulti] Creating group for source ${sourceObj.UniqueName}: ${groupName}`);
+
+                        const utils = {
+                            parseGroupName: parseFn,
+                            generateDuplicateName: window.generateDuplicateName || null
+                        };
+                        const updatedOriginal = addGroupFn ? addGroupFn(sourceObj, groupName, sceneryObjects, utils) : null;
+                        if (updatedOriginal) {
+                            const mesh = objectMeshes.get(sourceObj.UniqueName);
+                            if (mesh) {
+                                objectMeshes.delete(sourceObj.UniqueName);
+                                objectMeshes.set(updatedOriginal.UniqueName, mesh);
+                                mesh.userData.objectData = updatedOriginal;
+                            }
+                            usedNames.add(updatedOriginal.UniqueName);
+                            sourceObj = updatedOriginal;
+                        }
+                    }
+
+                    // Create new platform attached to sourceObj
+                    const newPlatform = connectFn(sourceObj, {
+                        edgeDirection: edgeDirection,
+                        angleOffset: angleOffset
+                    });
+
+                    if (newPlatform) {
+                        const sourceParsed = parseFn ? parseFn(sourceObj.UniqueName) : { baseName: 'Platform_flat' };
+                        const newBaseName = sourceParsed.baseName || 'Platform_flat';
+                        
+                        // Keep source group name and perform name deduplication
+                        let counter = 1;
+                        let candidateName = `g-${groupName}_${newBaseName}_${counter}`;
+                        while (usedNames.has(candidateName)) {
+                            counter++;
+                            candidateName = `g-${groupName}_${newBaseName}_${counter}`;
+                        }
+
+                        newPlatform.UniqueName = candidateName;
+                        usedNames.add(candidateName);
+
+                        sceneryObjects.push(newPlatform);
+                        const mesh = createObjectMesh(newPlatform);
+                        scene.add(mesh);
+                        objectMeshes.set(newPlatform.UniqueName, mesh);
+                        createdPlatforms.push(newPlatform);
+                    }
+                });
+
+                populateObjectList(sceneryObjects);
+
+                if (createdPlatforms.length > 0) {
+                    window.selectedObjects = createdPlatforms;
+                    if (typeof showMultiProperties === 'function') {
+                        showMultiProperties(createdPlatforms);
+                    }
+                    if (typeof window.takeSnapshot === 'function') {
+                        window.takeSnapshot(`[3D] Multi Extended ${createdPlatforms.length} platforms`);
+                    }
+                    markDirty();
+                }
+
+                alert(`Created ${createdPlatforms.length} extended platforms across ${multiExtendSourceObjects.length} source objects.`);
+                isMultiExtendMode = false;
+                multiExtendSourceObjects = [];
+                return;
+            }
+
+            // Handle Single-Selection Mode
+            if (!selectedObject || selectedObject.type !== 'Platform_flat') return;
 
             // Check if original platform is in a group
-            const parsed = (window.parseGroupName || parseGroupName)(selectedObject.UniqueName);
+            const parsed = parseFn ? parseFn(selectedObject.UniqueName) : { groupName: null, baseName: 'Platform_flat', number: null };
             let groupName = parsed.groupName;
 
             // If not in a group, create one
             if (!groupName) {
-                groupName = (window.generateUniqueGroupName || generateUniqueGroupName)(sceneryObjects);
+                groupName = genGroupFn ? genGroupFn(sceneryObjects, 'Group') : 'Group1';
                 console.log(`[ExtendWithPitch] Creating new group: ${groupName}`);
 
                 // Add original platform to the new group
                 const utils = {
-                    parseGroupName: window.parseGroupName || (typeof parseGroupName === 'function' ? parseGroupName : null),
-                    generateDuplicateName: window.generateDuplicateName || (typeof generateDuplicateName === 'function' ? generateDuplicateName : null)
+                    parseGroupName: parseFn,
+                    generateDuplicateName: window.generateDuplicateName || null
                 };
-                const updatedOriginal = (window.addObjectToGroup || addObjectToGroup)(selectedObject, groupName, sceneryObjects, utils);
+                const updatedOriginal = addGroupFn ? addGroupFn(selectedObject, groupName, sceneryObjects, utils) : null;
                 if (updatedOriginal) {
                     console.log(`[ExtendWithPitch] Original platform added to group: ${updatedOriginal.UniqueName}`);
-                    // Update mesh map
                     const mesh = objectMeshes.get(selectedObject.UniqueName);
                     if (mesh) {
                         objectMeshes.delete(selectedObject.UniqueName);
@@ -3081,12 +3225,6 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             }
 
             // Create new platform using connectPlatformToEdge function
-            const connectFn = window.connectPlatformToEdge || (typeof connectPlatformToEdge === 'function' ? connectPlatformToEdge : null);
-            if (!connectFn) {
-                console.error("[ExtendWithPitch] connectPlatformToEdge is not available");
-                alert("Error: connectPlatformToEdge geometry function is missing.");
-                return;
-            }
             const newPlatform = connectFn(selectedObject, {
                 edgeDirection: edgeDirection,
                 angleOffset: angleOffset
@@ -3098,27 +3236,22 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 return;
             }
 
-            // Add to group - find next available number to prevent duplicates
-            const newBaseName = parsed.baseName || selectedObject.UniqueName.replace(/^g-[^_]+_/, '');
-            const groupPrefix = `g-${groupName}_${newBaseName}`;
+            // Add to group - name deduplication
+            const usedNames = new Set(sceneryObjects.map(obj => obj.UniqueName));
+            const sourceParsed = parseFn ? parseFn(selectedObject.UniqueName) : { baseName: 'Platform_flat' };
+            const newBaseName = sourceParsed.baseName || 'Platform_flat';
+            
+            let counter = 1;
+            let candidateName = `g-${groupName}_${newBaseName}_${counter}`;
+            while (usedNames.has(candidateName)) {
+                counter++;
+                candidateName = `g-${groupName}_${newBaseName}_${counter}`;
+            }
 
-            // Find all objects in the same group with the same base name
-            const groupNumbers = sceneryObjects
-                .filter(obj => obj.UniqueName.startsWith(groupPrefix))
-                .map(obj => {
-                    const match = obj.UniqueName.match(/_(\d+)$/);
-                    return match ? parseInt(match[1], 10) : 0;
-                });
-
-            // Find the highest number and increment
-            const maxNumber = Math.max(parsed.number || 0, ...groupNumbers, 0);
-            const newNumber = maxNumber + 1;
-
-            newPlatform.UniqueName = `g-${groupName}_${newBaseName}_${newNumber}`;
+            newPlatform.UniqueName = candidateName;
 
             console.log(`[ExtendWithPitch] Created platform: ${newPlatform.UniqueName}`);
             console.log(`[ExtendWithPitch] Position: (${newPlatform.globalPosition.x.toFixed(2)}, ${newPlatform.globalPosition.y.toFixed(2)}, ${newPlatform.globalPosition.z.toFixed(2)})`);
-            console.log(`[ExtendWithPitch] Euler: pitch=${newPlatform.euler.pitch.toFixed(2)}°, yaw=${newPlatform.euler.yaw.toFixed(2)}°, roll=${newPlatform.euler.roll.toFixed(2)}°`);
 
             // Add to scene
             sceneryObjects.push(newPlatform);
@@ -3130,11 +3263,17 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             populateObjectList(sceneryObjects);
             selectObject(newPlatform);
 
+            if (typeof window.takeSnapshot === 'function') {
+                window.takeSnapshot(`[3D] Extended platform ${newPlatform.UniqueName}`);
+            }
+            markDirty();
+
             alert(`Created platform: ${newPlatform.UniqueName}\nGroup: ${groupName}`);
         }
 
         // Expose extend handlers
         window.handleExtendWithPitch = handleExtendWithPitch;
+        window.handleExtendWithPitchMulti = handleExtendWithPitchMulti;
         window.closeExtendModal = closeExtendModal;
 
         // Batch Extend Handler Functions

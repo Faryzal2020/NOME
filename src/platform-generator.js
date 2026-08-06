@@ -101,6 +101,13 @@ function generateUniqueGroupName(arg1, arg2 = "CircleGroup") {
         allObjects = window.sceneryObjects;
     }
 
+    // Group names cannot contain underscores because group names are defined as the text between g- and the first underscore.
+    // Sanitize baseName by removing g- prefix and any underscores.
+    let sanitizedBase = baseName.replace(/^g-/, '').replace(/_/g, '');
+    if (!sanitizedBase || sanitizedBase.trim() === '') {
+        sanitizedBase = 'CircleGroup';
+    }
+
     const usedGroupNames = new Set();
     const safeObjects = Array.isArray(allObjects) ? allObjects : [];
 
@@ -119,8 +126,8 @@ function generateUniqueGroupName(arg1, arg2 = "CircleGroup") {
         }
     });
 
-    const numberMatch = baseName.match(/^(.+?)(\d+)$/);
-    let actualBase = numberMatch ? numberMatch[1] : baseName;
+    const numberMatch = sanitizedBase.match(/^(.+?)(\d+)$/);
+    let actualBase = numberMatch ? numberMatch[1] : sanitizedBase;
     let counter = numberMatch ? parseInt(numberMatch[2], 10) + 1 : 1;
 
     let candidate = `${actualBase}${counter}`;
