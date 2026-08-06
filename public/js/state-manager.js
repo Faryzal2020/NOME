@@ -50,18 +50,33 @@ class StateManager extends EventTarget {
         });
     }
 
+
     /**
      * Load mission data
      */
-    setMission(mission, stats = null, path = '') {
+    setMission(mission, stats = null, path = '', options = {}) {
         this.state.mission = mission;
         this.state.stats = stats;
         if (path) {
             this.state.missionPath = path;
         }
+        if (options.clearHistory !== false) {
+            this.state.undoStack = [];
+            this.state.redoStack = [];
+            this.dispatchEvent(new CustomEvent('undo-stack-changed'));
+        }
         this.dispatchEvent(new CustomEvent('mission-loaded', {
             detail: { mission, stats, path }
         }));
+    }
+
+    /**
+     * Clear undo and redo history
+     */
+    clearHistory() {
+        this.state.undoStack = [];
+        this.state.redoStack = [];
+        this.dispatchEvent(new CustomEvent('undo-stack-changed'));
     }
 
     /**
@@ -150,7 +165,7 @@ class StateManager extends EventTarget {
             mission: JSON.parse(JSON.stringify(this.state.mission))
         });
 
-        this.setMission(snapshot.mission);
+        this.setMission(snapshot.mission, null, '', { clearHistory: false });
         this.dispatchEvent(new CustomEvent('undo-stack-changed'));
         this.dispatchEvent(new CustomEvent('state-restored', { detail: { mission: snapshot.mission } }));
 
@@ -170,7 +185,7 @@ class StateManager extends EventTarget {
             mission: JSON.parse(JSON.stringify(this.state.mission))
         });
 
-        this.setMission(snapshot.mission);
+        this.setMission(snapshot.mission, null, '', { clearHistory: false });
         this.dispatchEvent(new CustomEvent('undo-stack-changed'));
         this.dispatchEvent(new CustomEvent('state-restored', { detail: { mission: snapshot.mission } }));
 

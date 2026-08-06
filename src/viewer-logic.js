@@ -122,14 +122,17 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
         window.getAllMissionObjects = getAllMissionObjects;
 
         function syncMissionDataCategories(target) {
-            const targetMission = target || missionData;
+            const targetMission = target || missionData || window.currentMission;
             if (!targetMission) return;
+
+            const objs = Array.isArray(window.sceneryObjects) ? window.sceneryObjects : (Array.isArray(sceneryObjects) ? sceneryObjects : []);
+            if (objs.length === 0) return;
+
             const categories = ['aircraft', 'vehicles', 'ships', 'buildings', 'scenery'];
             categories.forEach(cat => {
                 targetMission[cat] = [];
             });
 
-            const objs = Array.isArray(window.sceneryObjects) ? window.sceneryObjects : (Array.isArray(sceneryObjects) ? sceneryObjects : []);
             objs.forEach(obj => {
                 let cat = obj._category;
                 if (!cat || !categories.includes(cat)) {
@@ -1071,23 +1074,26 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
         async function loadSelectedMission(path) {
             if (!path) return;
 
-            try {
-                const response = await fetch('/api/mission/path', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ path })
-                });
+            if (typeof window.changeMission === 'function') {
+                await window.changeMission(path);
+            } else {
+                try {
+                    const response = await fetch('/api/mission/path', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ path })
+                    });
 
-                if (response.ok) {
-                    // Reload the page to load the new mission
-                    window.location.reload();
-                } else {
-                    const err = await response.json();
-                    alert(`Failed to change mission: ${err.error}`);
+                    if (response.ok) {
+                        window.location.reload();
+                    } else {
+                        const err = await response.json();
+                        alert(`Failed to change mission: ${err.error}`);
+                    }
+                } catch (error) {
+                    console.error('Error changing mission:', error);
+                    alert('Connection error while changing mission.');
                 }
-            } catch (error) {
-                console.error('Error changing mission:', error);
-                alert('Connection error while changing mission.');
             }
         }
 
@@ -1199,11 +1205,30 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
         // Load mission data
         async function loadMissionData() {
             try {
-                const response = await fetch('/api/mission-file');
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
+                // Clear any existing 3D meshes and selections before loading new mission data
+                if (typeof objectMeshes !== 'undefined' && objectMeshes && typeof scene !== 'undefined' && scene) {
+                    Array.from(objectMeshes.values()).forEach(mesh => {
+                        scene.remove(mesh);
+                    });
+                    objectMeshes.clear();
                 }
-                missionData = await response.json();
+
+                window.selectedObjects = [];
+                window.selectedObject = null;
+                if (typeof selectObject === 'function') {
+                    selectObject(null);
+                }
+
+                if (window.currentMission) {
+                    missionData = window.currentMission;
+                } else {
+                    const response = await fetch('/api/mission-file');
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    missionData = await response.json();
+                    window.currentMission = missionData;
+                }
                 sceneryObjects = getAllMissionObjects(missionData);
                 window.sceneryObjects = sceneryObjects;
 
@@ -1227,9 +1252,12 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 console.log(`Loaded ${sceneryObjects.length} scenery objects`);
 
                 // Update UI
-                document.getElementById('total-count').textContent = `Total: ${sceneryObjects.length}`;
-                document.getElementById('filtered-count').textContent = `Shown: ${sceneryObjects.length}`;
-                document.getElementById('objects-loaded').textContent = sceneryObjects.length;
+                const totalCountEl = document.getElementById('total-count');
+                if (totalCountEl) totalCountEl.textContent = `Total: ${sceneryObjects.length}`;
+                const filteredCountEl = document.getElementById('filtered-count');
+                if (filteredCountEl) filteredCountEl.textContent = `Shown: ${sceneryObjects.length}`;
+                const objectsLoadedEl = document.getElementById('objects-loaded');
+                if (objectsLoadedEl) objectsLoadedEl.textContent = sceneryObjects.length;
 
                 // Populate object list
                 populateObjectList(sceneryObjects);
@@ -1237,12 +1265,25 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 // Create 3D objects
                 sceneryObjects.forEach(obj => {
                     const mesh = createObjectMesh(obj);
-                    scene.add(mesh);
-                    objectMeshes.set(obj.UniqueName, mesh);
+                    if (mesh) {
+                        scene.add(mesh);
+                        objectMeshes.set(obj.UniqueName, mesh);
+                    }
                 });
 
+                // Reset properties panel UI & gizmos
+                const noSel = document.getElementById('no-selection');
+                const propForm = document.getElementById('properties-form');
+                if (noSel) noSel.style.display = 'block';
+                if (propForm) propForm.style.display = 'none';
+
+                if (typeof updateGizmos === 'function') {
+                    updateGizmos();
+                }
+
                 // Hide loading
-                document.getElementById('loading').style.display = 'none';
+                const loadingEl = document.getElementById('loading');
+                if (loadingEl) loadingEl.style.display = 'none';
 
                 // Check for focus/select parameter in URL
                 const urlParams = new URLSearchParams(window.location.search);
@@ -1260,13 +1301,19 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
             } catch (error) {
                 console.error('Error loading mission data:', error);
-                document.getElementById('loading').style.display = 'flex';
-                document.querySelector('.loading-text').textContent =
-                    'Error loading mission file. Use the dropdown to select a valid mission.';
-                document.querySelector('.loading-text').style.color = '#ff3232';
+                const loadingEl = document.getElementById('loading');
+                if (loadingEl) loadingEl.style.display = 'flex';
+                const loadingTextEl = document.querySelector('.loading-text');
+                if (loadingTextEl) {
+                    loadingTextEl.textContent = 'Error loading mission file. Use the dropdown to select a valid mission.';
+                    loadingTextEl.style.color = '#ff3232';
+                }
 
-                document.getElementById('current-mission-name').textContent = 'Error';
-                document.getElementById('current-mission-name').style.color = '#ff3232';
+                const missionNameEl = document.getElementById('current-mission-name');
+                if (missionNameEl) {
+                    missionNameEl.textContent = 'Error';
+                    missionNameEl.style.color = '#ff3232';
+                }
             }
         }
 

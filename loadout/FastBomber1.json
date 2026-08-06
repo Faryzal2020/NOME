@@ -18,5 +18,25 @@
                 "Key": "bomb_250_glide_rotaryx30"
             }
         ]
+    },
+    {
+        "LoadoutName": "Alkyon Default",
+        "Selected": [
+            {
+                "Key": "bomb_250_glide_rotaryx10"
+            },
+            {
+                "Key": "bomb_250_glide_rotaryx10"
+            },
+            {
+                "Key": ""
+            },
+            {
+                "Key": ""
+            },
+            {
+                "Key": "AAM3_single_internal"
+            }
+        ]
     }
 ]

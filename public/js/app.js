@@ -80,6 +80,7 @@ window.addEventListener('load', () => {
     appState.addEventListener('state-restored', (e) => {
         if (e.detail && e.detail.mission) {
             currentMission = e.detail.mission;
+            window.currentMission = currentMission;
             refreshEntities();
             refreshObjectives();
             refreshOutcomes();
@@ -110,6 +111,7 @@ async function loadMission() {
     try {
         const response = await api.loadMission();
         currentMission = response.mission;
+        window.currentMission = currentMission;
         unsavedEntityNames.clear();
         updateSaveButtonState();
         appState.setMission(response.mission, response.stats, response.path);
@@ -150,10 +152,21 @@ async function loadMission() {
     }
 }
 
-async function saveMission() {
+async function saveMission(options = {}) {
     try {
         showLoading(true);
-        const description = prompt('Enter save description (optional):') || 'Manual save';
+        let description;
+        if (options && options.description !== undefined) {
+            description = options.description;
+        } else {
+            const userPrompt = prompt('Enter save description (optional):');
+            if (userPrompt === null) {
+                // User pressed Cancel on prompt
+                showLoading(false);
+                return false;
+            }
+            description = userPrompt || 'Manual save';
+        }
 
         // Synchronize any 3D Scenery changes from the Scenery Viewer if it has been loaded
         if (window.sceneryObjects && Array.isArray(window.sceneryObjects)) {
@@ -166,6 +179,11 @@ async function saveMission() {
 
         await api.saveMission(currentMission, description);
         unsavedEntityNames.clear();
+        if (typeof window.clearDirty === 'function') {
+            window.clearDirty();
+        } else {
+            window.hasUnsavedChanges = false;
+        }
         updateSaveButtonState();
 
         // Reload backups & update views
@@ -173,9 +191,11 @@ async function saveMission() {
         await refreshEntities();
 
         showNotification('Mission saved to disk successfully', 'success');
+        return true;
     } catch (err) {
         console.error('Save failed:', err);
         showNotification('Failed to save: ' + err.message, 'error');
+        return false;
     } finally {
         showLoading(false);
     }
@@ -647,11 +667,74 @@ function updateMissionDropdownSelection() {
     }
 }
 
+function hasAnyUnsavedChanges() {
+    const hasEntityUnsaved = typeof unsavedEntityNames !== 'undefined' && unsavedEntityNames.size > 0;
+    const hasViewerUnsaved = typeof window.hasUnsavedChanges !== 'undefined' && window.hasUnsavedChanges === true;
+    return hasEntityUnsaved || hasViewerUnsaved;
+}
+
+function showUnsavedChangesModal() {
+    return new Promise((resolve) => {
+        const modal = document.getElementById('unsaved-confirm-modal');
+        if (!modal) {
+            const save = confirm('You have unsaved changes. Click OK to Save & Load, or Cancel to discard and load.');
+            resolve(save ? 'save' : 'dontsave');
+            return;
+        }
+
+        modal.classList.add('active');
+
+        const btnCancel = document.getElementById('btn-unsaved-cancel');
+        const btnCancelX = document.getElementById('btn-unsaved-cancel-x');
+        const btnDontSave = document.getElementById('btn-unsaved-dont-save');
+        const btnSaveLoad = document.getElementById('btn-unsaved-save-load');
+
+        function cleanup(choice) {
+            modal.classList.remove('active');
+            if (btnCancel) btnCancel.onclick = null;
+            if (btnCancelX) btnCancelX.onclick = null;
+            if (btnDontSave) btnDontSave.onclick = null;
+            if (btnSaveLoad) btnSaveLoad.onclick = null;
+            resolve(choice);
+        }
+
+        if (btnCancel) btnCancel.onclick = () => cleanup('cancel');
+        if (btnCancelX) btnCancelX.onclick = () => cleanup('cancel');
+        if (btnDontSave) btnDontSave.onclick = () => cleanup('dontsave');
+        if (btnSaveLoad) btnSaveLoad.onclick = () => cleanup('save');
+    });
+}
+
 /**
  * Change to a different mission
  */
 async function changeMission(newPath) {
     if (!newPath) return;
+
+    // Check if newPath is same as current mission path
+    const currentPath = appState.get('missionPath');
+    if (currentPath && newPath.replace(/\//g, '\\').toLowerCase() === currentPath.replace(/\//g, '\\').toLowerCase()) {
+        return;
+    }
+
+    if (hasAnyUnsavedChanges()) {
+        const userChoice = await showUnsavedChangesModal();
+        if (userChoice === 'cancel') {
+            updateMissionDropdownSelection();
+            return;
+        } else if (userChoice === 'save') {
+            const saved = await saveMission({ description: 'Auto-save before changing mission' });
+            if (!saved) {
+                updateMissionDropdownSelection();
+                return;
+            }
+        } else if (userChoice === 'dontsave') {
+            unsavedEntityNames.clear();
+            if (typeof window.clearDirty === 'function') window.clearDirty();
+            else window.hasUnsavedChanges = false;
+            updateSaveButtonState();
+        }
+    }
 
     try {
         showLoading(true);
@@ -662,12 +745,22 @@ async function changeMission(newPath) {
         // Reload the mission
         const response = await api.loadMission();
         currentMission = response.mission;
+        window.currentMission = currentMission;
+        unsavedEntityNames.clear();
+        if (typeof window.clearDirty === 'function') window.clearDirty();
+        else window.hasUnsavedChanges = false;
+        updateSaveButtonState();
         appState.setMission(response.mission, response.stats, response.path);
 
         // Update UI
         updateStats(response.stats);
         await loadBackups();
         await refreshEntities();
+
+        // Refresh 3D Scenery Viewer if 3D viewer is loaded
+        if (typeof window.loadMissionData === 'function') {
+            await window.loadMissionData();
+        }
 
         showNotification('Mission loaded successfully', 'success');
     } catch (err) {
@@ -680,6 +773,7 @@ async function changeMission(newPath) {
         showLoading(false);
     }
 }
+window.changeMission = changeMission;
 
 function updateEntityCount() {
     document.getElementById('entity-count').textContent = `${filteredEntities.length} entities`;
@@ -1332,7 +1426,7 @@ function showEntityEditorModal() {
 
     // --- 3. Hold Position Section ---
     const cardHoldpos = document.getElementById('card-holdposition');
-    const holdposObjs = selectedObjects.filter(o => ['aircraft', 'vehicles', 'ships'].includes(o.category));
+    const holdposObjs = selectedObjects.filter(o => ['vehicles', 'ships'].includes(o.category));
     const holdposInput = document.getElementById('entity-holdposition-value');
 
     if (cardHoldpos) {
@@ -1372,10 +1466,10 @@ function showEntityEditorModal() {
     }
 
     if (skillInput && nonAircraftMobileObjs.length > 0) {
-        const skillUniform = getUniformValue(nonAircraftMobileObjs, o => o.entity.skill !== undefined ? o.entity.skill : 1);
+        const skillUniform = getUniformValue(nonAircraftMobileObjs, o => o.entity.skill !== undefined ? o.entity.skill : 1.0);
         if (skillUniform.isUniform && skillUniform.value !== null) {
             skillInput.value = skillUniform.value;
-            skillInput.placeholder = '1';
+            skillInput.placeholder = '1.0';
         } else {
             skillInput.value = '';
             skillInput.placeholder = 'Varied';
@@ -1894,19 +1988,19 @@ function showEntityEditorModal() {
 
     if (aircraftObjs.length > 0) {
         const fuelUniform = getUniformValue(aircraftObjs, o => o.entity.fuel !== undefined ? o.entity.fuel : 1.0);
-        const skillUniform = getUniformValue(aircraftObjs, o => o.entity.skill !== undefined ? o.entity.skill : 0.5);
-        const braveryUniform = getUniformValue(aircraftObjs, o => o.entity.bravery !== undefined ? o.entity.bravery : 0.5);
+        const skillUniform = getUniformValue(aircraftObjs, o => o.entity.skill !== undefined ? o.entity.skill : 1.0);
+        const braveryUniform = getUniformValue(aircraftObjs, o => o.entity.bravery !== undefined ? o.entity.bravery : 1.0);
 
         if (fuelInput) {
             fuelInput.value = fuelUniform.isUniform && fuelUniform.value !== null ? fuelUniform.value : 1.0;
             if (fuelDisplay) fuelDisplay.textContent = fuelInput.value;
         }
         if (skillSliderInput) {
-            skillSliderInput.value = skillUniform.isUniform && skillUniform.value !== null ? skillUniform.value : 0.5;
+            skillSliderInput.value = skillUniform.isUniform && skillUniform.value !== null ? skillUniform.value : 1.0;
             if (skillDisplay) skillDisplay.textContent = skillSliderInput.value;
         }
         if (braveryInput) {
-            braveryInput.value = braveryUniform.isUniform && braveryUniform.value !== null ? braveryUniform.value : 0.5;
+            braveryInput.value = braveryUniform.isUniform && braveryUniform.value !== null ? braveryUniform.value : 1.0;
             if (braveryDisplay) braveryDisplay.textContent = braveryInput.value;
         }
     }
@@ -2177,8 +2271,8 @@ async function applyEntityEdits() {
         const liveryVal = document.getElementById('entity-livery-val') ? document.getElementById('entity-livery-val').value : '1';
 
         const fuelVal = document.getElementById('entity-fuel-val') ? parseFloat(document.getElementById('entity-fuel-val').value) : 1.0;
-        const skillSliderVal = document.getElementById('entity-skill-slider-val') ? parseFloat(document.getElementById('entity-skill-slider-val').value) : 0.5;
-        const braveryVal = document.getElementById('entity-bravery-val') ? parseFloat(document.getElementById('entity-bravery-val').value) : 0.5;
+        const skillSliderVal = document.getElementById('entity-skill-slider-val') ? parseFloat(document.getElementById('entity-skill-slider-val').value) : 1.0;
+        const braveryVal = document.getElementById('entity-bravery-val') ? parseFloat(document.getElementById('entity-bravery-val').value) : 1.0;
         const startingSpeedVal = document.getElementById('entity-starting-speed-val') ? parseInt(document.getElementById('entity-starting-speed-val').value) || 0 : 0;
 
         const modalWaypoints = window._currentModalWaypoints || [];
@@ -2291,9 +2385,9 @@ async function applyEntityEdits() {
                 entity.faction = newFaction;
             }
 
-            // 3. Hold Position (Applies ONLY to aircraft, vehicles, ships)
+            // 3. Hold Position (Applies ONLY to vehicles & ships)
             if (editHoldPosition) {
-                if (['aircraft', 'vehicles', 'ships'].includes(category)) {
+                if (['vehicles', 'ships'].includes(category)) {
                     entity.HoldPosition = holdPositionValue;
                 }
             }

@@ -373,8 +373,8 @@
                         <span id="skill-applicable-count" class="text-text-secondary text-[11px] ml-auto"></span>
                     </label>
                     <div id="entity-skill-section" class="mt-1 transition-opacity">
-                        <label class="block text-xs text-text-secondary mb-1">Rating (1 - 10)</label>
-                        <input type="number" id="entity-skill-value" min="1" max="10" value="1" class="w-full px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                        <label class="block text-xs text-text-secondary mb-1">Rating (0.0 - 2.0)</label>
+                        <input type="number" id="entity-skill-value" min="0" max="2" step="0.1" value="1.0" class="w-full px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
                     </div>
                 </div>
 
@@ -484,16 +484,16 @@
                         <div id="row-stats-skill">
                             <div class="flex justify-between items-center text-[11px] text-text-secondary mb-0.5">
                                 <span>Skill</span>
-                                <span id="entity-skill-display" class="font-mono text-text-primary">0.5</span>
+                                <span id="entity-skill-display" class="font-mono text-text-primary">1.0</span>
                             </div>
-                            <input type="range" id="entity-skill-slider-val" min="0" max="1" step="0.05" value="0.5" class="w-full h-1.5 bg-bg-secondary rounded cursor-pointer">
+                            <input type="range" id="entity-skill-slider-val" min="0" max="2" step="0.05" value="1.0" class="w-full h-1.5 bg-bg-secondary rounded cursor-pointer">
                         </div>
                         <div id="row-stats-bravery">
                             <div class="flex justify-between items-center text-[11px] text-text-secondary mb-0.5">
                                 <span>Bravery</span>
-                                <span id="entity-bravery-display" class="font-mono text-text-primary">0.5</span>
+                                <span id="entity-bravery-display" class="font-mono text-text-primary">1.0</span>
                             </div>
-                            <input type="range" id="entity-bravery-val" min="0" max="1" step="0.05" value="0.5" class="w-full h-1.5 bg-bg-secondary rounded cursor-pointer">
+                            <input type="range" id="entity-bravery-val" min="0" max="2" step="0.05" value="1.0" class="w-full h-1.5 bg-bg-secondary rounded cursor-pointer">
                         </div>
                         <div id="row-stats-starting-speed">
                             <label class="block text-[11px] text-text-secondary mb-0.5">Starting Speed (m/s)</label>
@@ -613,6 +613,26 @@
         <div class="flex justify-end gap-2.5 pt-2 border-t border-gray-700/60">
             <button id="btn-save-preset-cancel" type="button" class="btn-secondary text-xs px-3 py-1.5">Cancel</button>
             <button id="btn-save-preset-confirm" type="button" class="btn-primary text-xs px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded">Save Preset</button>
+        </div>
+    </div>
+</div>
+
+<!-- Unsaved Changes Confirmation Modal -->
+<div id="unsaved-confirm-modal" class="modal">
+    <div class="modal-content max-w-md flex flex-col p-5 bg-bg-secondary border border-gray-700 rounded-lg shadow-xl">
+        <div class="modal-header pb-3 mb-3 border-b border-gray-700 flex justify-between items-center">
+            <h2 class="text-base font-bold text-text-primary flex items-center gap-2">
+                <span class="text-amber-400 text-lg">⚠️</span> Unsaved Changes
+            </h2>
+            <button type="button" class="modal-close text-gray-400 hover:text-white" id="btn-unsaved-cancel-x">×</button>
+        </div>
+        <div class="modal-body space-y-3 py-2 text-sm text-text-secondary">
+            <p>You have unsaved changes in the current mission. What would you like to do before changing missions?</p>
+        </div>
+        <div class="modal-footer pt-3 mt-3 border-t border-gray-700 flex justify-end gap-2">
+            <button type="button" id="btn-unsaved-cancel" class="px-3.5 py-1.5 bg-gray-700 hover:bg-gray-600 text-text-primary text-xs rounded transition-colors cursor-pointer">Cancel</button>
+            <button type="button" id="btn-unsaved-dont-save" class="px-3.5 py-1.5 bg-red-800/90 hover:bg-red-700 text-white text-xs font-semibold rounded transition-colors cursor-pointer">Don't Save</button>
+            <button type="button" id="btn-unsaved-save-load" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded transition-colors cursor-pointer">Save and Load</button>
         </div>
     </div>
 </div>
