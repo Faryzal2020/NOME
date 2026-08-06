@@ -27,3 +27,22 @@ export const OUTCOME_TYPES = [
  * Objective types that support a Completion Order (ANY, ALL, IN ORDER)
  */
 export const TYPES_WITH_COMPLETE_ORDER = [1, 7, 8];
+
+/**
+ * Creates default or overridden CaptureStrength / CaptureDefense config object.
+ * Vehicle defaults: IsOverride = false, Value = 1.0
+ * Non-vehicle defaults: IsOverride = false, Value = 0.0
+ */
+export function createCaptureConfig(category, isOverride = false, customValue = null) {
+  const isVehicle = category === 'vehicles' || category === 'vehicle';
+  const defaultValue = isVehicle ? 1.0 : 0.0;
+  return {
+    IsOverride: !!isOverride,
+    Value: customValue !== null && !isNaN(customValue) ? parseFloat(customValue) : defaultValue
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.createCaptureConfig = createCaptureConfig;
+}
+

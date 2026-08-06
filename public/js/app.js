@@ -21,7 +21,11 @@ let allEntities = [];
 window.takeSnapshot = (description) => {
     // Sync 3D Scenery if present before saving snapshot
     if (window.sceneryObjects && Array.isArray(window.sceneryObjects)) {
-        currentMission.scenery = window.sceneryObjects;
+        if (typeof window.syncMissionDataCategories === 'function') {
+            window.syncMissionDataCategories(currentMission);
+        } else {
+            currentMission.scenery = window.sceneryObjects;
+        }
     }
     appState.set('mission', currentMission);
     appState.saveSnapshot(description);
@@ -137,8 +141,11 @@ async function saveMission() {
 
         // Synchronize any 3D Scenery changes from the Scenery Viewer if it has been loaded
         if (window.sceneryObjects && Array.isArray(window.sceneryObjects)) {
-            // We ensure it gets attached to the current 2D mission state before saving
-            currentMission.scenery = window.sceneryObjects;
+            if (typeof window.syncMissionDataCategories === 'function') {
+                window.syncMissionDataCategories(currentMission);
+            } else {
+                currentMission.scenery = window.sceneryObjects;
+            }
         }
 
         await api.saveMission(currentMission, description);
@@ -1140,57 +1147,65 @@ function showEntityEditorModal() {
     document.getElementById('holdposition-applicable-count').textContent = `(${holdPositionApplicable} applicable)`;
     document.getElementById('entity-editor-modal').classList.add('show');
 
-    // Reset form state
-    document.getElementById('entity-edit-rename').checked = false;
-    document.getElementById('entity-edit-faction').checked = false;
-    document.getElementById('entity-edit-holdposition').checked = false;
-    document.getElementById('entity-rename-section').style.display = 'none';
-    document.getElementById('entity-faction-section').style.display = 'none';
-    document.getElementById('entity-holdposition-section').style.display = 'none';
+    // Populate bulk factory datalist with AIRCRAFTS and VEHICLES
+    const catalog = window.MISSION_CATALOG || {};
+    const aircrafts = catalog.AIRCRAFTS || [];
+    const vehicles = catalog.VEHICLES || [];
+    const prodTypes = Array.from(new Set([...aircrafts, ...vehicles])).sort();
+    const bulkDatalist = document.getElementById('bulk-factory-type-list');
+    if (bulkDatalist) {
+        bulkDatalist.innerHTML = prodTypes.map(t => `<option value="${t}">`).join('');
+    }
+
+    // Helper to toggle section enabled state & visual greyed out status
+    function setSectionState(checkbox, section) {
+        const isChecked = checkbox.checked;
+        section.classList.toggle('opacity-50', !isChecked);
+        section.classList.toggle('pointer-events-none', !isChecked);
+        section.querySelectorAll('input, select, button').forEach(el => {
+            if (el !== checkbox) {
+                el.disabled = !isChecked;
+            }
+        });
+        // Special case for capture value override inside capture section
+        if (section.id === 'entity-capture-section' && isChecked) {
+            const capValInput = document.getElementById('entity-cap-value');
+            const capValChk = document.getElementById('entity-cap-override-chk');
+            if (capValInput && capValChk) {
+                capValInput.disabled = !capValChk.checked;
+            }
+        }
+    }
+
+    // Reset values
     document.getElementById('entity-base-name').value = '';
     document.getElementById('entity-start-number').value = '1';
-    document.getElementById('entity-edit-rotation').checked = false;
-    document.getElementById('entity-rotation-section').style.display = 'none';
     document.getElementById('entity-rot-pitch').value = '0';
     document.getElementById('entity-rot-yaw').value = '0';
     document.getElementById('entity-rot-roll').value = '0';
 
-    // Setup toggle handlers (use cloned elements to avoid duplicate listeners)
-    const renameCheckbox = document.getElementById('entity-edit-rename');
-    const factionCheckbox = document.getElementById('entity-edit-faction');
-    const holdposCheckbox = document.getElementById('entity-edit-holdposition');
+    // Setup section checkbox listeners and default greyed-out states
+    const sections = [
+        { chkId: 'entity-edit-rename', secId: 'entity-rename-section' },
+        { chkId: 'entity-edit-faction', secId: 'entity-faction-section' },
+        { chkId: 'entity-edit-holdposition', secId: 'entity-holdposition-section' },
+        { chkId: 'entity-edit-skill', secId: 'entity-skill-section' },
+        { chkId: 'entity-edit-capture', secId: 'entity-capture-section' },
+        { chkId: 'entity-edit-factory', secId: 'entity-factory-section' },
+        { chkId: 'entity-edit-rotation', secId: 'entity-rotation-section' }
+    ];
 
-    // Remove old listeners by cloning
-    const newRenameCheckbox = renameCheckbox.cloneNode(true);
-    const newFactionCheckbox = factionCheckbox.cloneNode(true);
-    const newHoldposCheckbox = holdposCheckbox.cloneNode(true);
+    sections.forEach(({ chkId, secId }) => {
+        const oldChk = document.getElementById(chkId);
+        const sec = document.getElementById(secId);
+        if (!oldChk || !sec) return;
 
-    renameCheckbox.parentNode.replaceChild(newRenameCheckbox, renameCheckbox);
-    factionCheckbox.parentNode.replaceChild(newFactionCheckbox, factionCheckbox);
-    holdposCheckbox.parentNode.replaceChild(newHoldposCheckbox, holdposCheckbox);
+        oldChk.checked = false;
+        const newChk = oldChk.cloneNode(true);
+        oldChk.parentNode.replaceChild(newChk, oldChk);
 
-    newRenameCheckbox.addEventListener('change', () => {
-        document.getElementById('entity-rename-section').style.display =
-            newRenameCheckbox.checked ? 'block' : 'none';
-    });
-
-    newFactionCheckbox.addEventListener('change', () => {
-        document.getElementById('entity-faction-section').style.display =
-            newFactionCheckbox.checked ? 'block' : 'none';
-    });
-
-    newHoldposCheckbox.addEventListener('change', () => {
-        document.getElementById('entity-holdposition-section').style.display =
-            newHoldposCheckbox.checked ? 'block' : 'none';
-    });
-
-    const rotationCheckbox = document.getElementById('entity-edit-rotation');
-    const newRotationCheckbox = rotationCheckbox.cloneNode(true);
-    rotationCheckbox.parentNode.replaceChild(newRotationCheckbox, rotationCheckbox);
-
-    newRotationCheckbox.addEventListener('change', () => {
-        document.getElementById('entity-rotation-section').style.display =
-            newRotationCheckbox.checked ? 'block' : 'none';
+        setSectionState(newChk, sec);
+        newChk.addEventListener('change', () => setSectionState(newChk, sec));
     });
 
     // Cancel button (clone to avoid duplicate listeners)
@@ -1218,6 +1233,14 @@ async function applyEntityEdits() {
     const editHoldPosition = document.getElementById('entity-edit-holdposition').checked;
     const holdPositionValue = document.getElementById('entity-holdposition-value').checked ? 1 : 0;
     const editRotation = document.getElementById('entity-edit-rotation').checked;
+    const editSkill = document.getElementById('entity-edit-skill').checked;
+    const skillValue = parseFloat(document.getElementById('entity-skill-value').value) || 1;
+    const editCapture = document.getElementById('entity-edit-capture').checked;
+    const capOverrideEnabled = document.getElementById('entity-cap-override-chk').checked;
+    const capValue = parseFloat(document.getElementById('entity-cap-value').value) || 0;
+    const editFactory = document.getElementById('entity-edit-factory').checked;
+    const factoryTypeVal = document.getElementById('entity-factory-type-value').value;
+    const factoryTimeVal = parseFloat(document.getElementById('entity-factory-time-value').value) || 60;
 
     let quaternion = null;
     if (editRotation) {
@@ -1235,7 +1258,7 @@ async function applyEntityEdits() {
         }
     }
 
-    if (!renameEnabled && !editFaction && !editHoldPosition && !editRotation) {
+    if (!renameEnabled && !editFaction && !editHoldPosition && !editRotation && !editSkill && !editCapture && !editFactory) {
         showNotification('Please select at least one action', 'error');
         return;
     }
@@ -1324,7 +1347,7 @@ async function applyEntityEdits() {
                 allEntityNames.add(newName);
             }
 
-            // Apply faction change (faction is stored as a string like "Boscali" or "Primeva")
+            // Apply faction change
             if (editFaction) {
                 entity.faction = newFaction;
                 console.log(`[Faction] Changed ${entity.UniqueName} faction to ${newFaction}`);
@@ -1333,7 +1356,6 @@ async function applyEntityEdits() {
             // Apply holdPosition (only for non-buildings)
             if (editHoldPosition) {
                 if (category !== 'buildings' && category !== 'scenery') {
-                    // Only if applicable
                     if (['aircraft', 'vehicles', 'ships'].includes(category)) {
                         entity.HoldPosition = holdPositionValue;
                     }
@@ -1344,6 +1366,24 @@ async function applyEntityEdits() {
 
             if (editRotation) {
                 entity.Rotation = [quaternion.x, quaternion.y, quaternion.z, quaternion.w];
+            }
+
+            if (editSkill) {
+                entity.skill = skillValue;
+            }
+
+            if (editCapture) {
+                entity.CaptureStrength = {
+                    IsOverride: capOverrideEnabled,
+                    Value: capValue
+                };
+            }
+
+            if (editFactory && category === 'buildings') {
+                entity.factoryOptions = {
+                    productionType: factoryTypeVal,
+                    productionTime: factoryTimeVal
+                };
             }
 
             updatedCount++;

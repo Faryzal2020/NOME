@@ -88,10 +88,25 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             if (!mission) return [];
             const categories = ['aircraft', 'vehicles', 'ships', 'buildings', 'scenery'];
             const result = [];
+            const seenNames = new Set();
             categories.forEach(cat => {
                 if (Array.isArray(mission[cat])) {
                     mission[cat].forEach(obj => {
-                        obj._category = cat;
+                        if (obj.UniqueName && seenNames.has(obj.UniqueName)) {
+                            // Skip duplicate entry already processed from an earlier category
+                            return;
+                        }
+                        if (obj.UniqueName) {
+                            seenNames.add(obj.UniqueName);
+                        }
+                        const typeDef = getObjectTypeDefinition(obj.type);
+                        if (typeDef && typeDef.category && categories.includes(typeDef.category.toLowerCase())) {
+                            obj._category = typeDef.category.toLowerCase();
+                        } else if (obj.factoryOptions !== undefined) {
+                            obj._category = 'buildings';
+                        } else if (!obj._category) {
+                            obj._category = cat;
+                        }
                         if (!obj.globalPosition) {
                             obj.globalPosition = obj.position || obj.coordinate || { x: 0, y: 0, z: 0 };
                         }
@@ -106,18 +121,16 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
         }
         window.getAllMissionObjects = getAllMissionObjects;
 
-        function syncMissionDataCategories() {
-            if (!missionData) return;
+        function syncMissionDataCategories(target) {
+            const targetMission = target || missionData;
+            if (!targetMission) return;
             const categories = ['aircraft', 'vehicles', 'ships', 'buildings', 'scenery'];
             categories.forEach(cat => {
-                if (!Array.isArray(missionData[cat])) {
-                    missionData[cat] = [];
-                } else {
-                    missionData[cat] = [];
-                }
+                targetMission[cat] = [];
             });
 
-            sceneryObjects.forEach(obj => {
+            const objs = Array.isArray(window.sceneryObjects) ? window.sceneryObjects : (Array.isArray(sceneryObjects) ? sceneryObjects : []);
+            objs.forEach(obj => {
                 let cat = obj._category;
                 if (!cat || !categories.includes(cat)) {
                     const typeDef = getObjectTypeDefinition(obj.type);
@@ -130,7 +143,10 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                     }
                     obj._category = cat;
                 }
-                missionData[cat].push(obj);
+                if (!Array.isArray(targetMission[cat])) {
+                    targetMission[cat] = [];
+                }
+                targetMission[cat].push(obj);
             });
         }
         window.syncMissionDataCategories = syncMissionDataCategories;
@@ -1924,12 +1940,246 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             }
         }
 
+        function getEntityCategory(obj) {
+            if (!obj) return 'scenery';
+            if (obj._category) return obj._category;
+            if (window.currentMission) {
+                for (const cat of ['aircraft', 'vehicles', 'ships', 'buildings', 'scenery', 'containers', 'missiles']) {
+                    if (Array.isArray(window.currentMission[cat]) && window.currentMission[cat].some(e => e.UniqueName === obj.UniqueName)) {
+                        return cat;
+                    }
+                }
+            }
+            return 'scenery';
+        }
+
+        function renderCaptureSectionHTML(obj, category) {
+            const isVehicle = category === 'vehicles' || category === 'vehicle';
+            const defaultVal = isVehicle ? 1.0 : 0.0;
+
+            const capStr = obj.CaptureStrength || { IsOverride: false, Value: defaultVal };
+            const capDef = obj.CaptureDefense || { IsOverride: false, Value: defaultVal };
+
+            return `
+                <div class="property-group">
+                    <h3>Capture Strength & Defense</h3>
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="flex items-center gap-1 text-[10px] cursor-pointer">
+                                <input type="checkbox" id="prop-cap-str-chk" ${capStr.IsOverride ? 'checked' : ''} onchange="document.getElementById('prop-cap-str-val').disabled = !this.checked">
+                                <span>Str Override</span>
+                            </label>
+                            <input type="number" step="0.1" class="property-input px-2 py-1 text-xs w-24" id="prop-cap-str-val" 
+                                value="${capStr.Value !== undefined ? capStr.Value : defaultVal}" ${!capStr.IsOverride ? 'disabled' : ''}>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="flex items-center gap-1 text-[10px] cursor-pointer">
+                                <input type="checkbox" id="prop-cap-def-chk" ${capDef.IsOverride ? 'checked' : ''} onchange="document.getElementById('prop-cap-def-val').disabled = !this.checked">
+                                <span>Def Override</span>
+                            </label>
+                            <input type="number" step="0.1" class="property-input px-2 py-1 text-xs w-24" id="prop-cap-def-val" 
+                                value="${capDef.Value !== undefined ? capDef.Value : defaultVal}" ${!capDef.IsOverride ? 'disabled' : ''}>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderCategorySectionHTML(obj, category) {
+            const catalog = window.MISSION_CATALOG || {};
+
+            if (category === 'aircraft') {
+                const loadoutStr = typeof obj.savedLoadout === 'object' ? JSON.stringify(obj.savedLoadout) : (obj.savedLoadout || '');
+                const knownLoadouts = (catalog.LOADOUTS && catalog.LOADOUTS[obj.type]) ? catalog.LOADOUTS[obj.type] : [];
+
+                return `
+                    <div class="property-group">
+                        <h3>Aircraft Settings</h3>
+                        <div class="grid grid-cols-2 gap-2 mb-2">
+                            <div class="property-field checkbox-field flex items-center gap-2 !mb-0">
+                                <input type="checkbox" id="prop-playercontrolled" ${obj.playerControlled ? 'checked' : ''}>
+                                <label class="property-label !mb-0">Player Ctrl</label>
+                            </div>
+                            <div class="property-field !mb-0">
+                                <label class="property-label text-[10px]">Priority</label>
+                                <input type="number" class="property-input px-2 py-1 text-xs" id="prop-playerpriority" value="${obj.playerControlledPriority || 0}">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 mb-2">
+                            <div class="property-field !mb-0">
+                                <label class="property-label text-[10px]">Skill (1-10)</label>
+                                <input type="number" min="1" max="10" class="property-input px-2 py-1 text-xs" id="prop-skill" value="${obj.skill || 1}">
+                            </div>
+                            <div class="property-field !mb-0">
+                                <label class="property-label text-[10px]">Fuel (%)</label>
+                                <input type="number" class="property-input px-2 py-1 text-xs" id="prop-fuel" value="${obj.fuel !== undefined ? obj.fuel : 100}">
+                            </div>
+                            <div class="property-field !mb-0">
+                                <label class="property-label text-[10px]">Livery ID</label>
+                                <input type="text" class="property-input px-2 py-1 text-xs" id="prop-livery" value="${obj.livery || ''}">
+                            </div>
+                        </div>
+                        <div class="property-field !mb-0">
+                            <label class="property-label text-[10px]">Loadout (Preset / JSON)</label>
+                            ${knownLoadouts.length > 0 ? `
+                                <select class="property-input px-2 py-1 text-[10px] mb-1" onchange="document.getElementById('prop-savedloadout').value = this.value">
+                                    <option value="">-- Select Preset --</option>
+                                    ${knownLoadouts.map((l, i) => `<option value="${l.replace(/"/g, '&quot;')}">Preset #${i+1}</option>`).join('')}
+                                </select>
+                            ` : ''}
+                            <input type="text" class="property-input px-2 py-1 text-xs font-mono" id="prop-savedloadout" value="${loadoutStr.replace(/"/g, '&quot;')}">
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (category === 'vehicles' || category === 'ships') {
+                return `
+                    <div class="property-group">
+                        <h3>Unit AI & Movement</h3>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="property-field checkbox-field flex items-center gap-2 !mb-0">
+                                <input type="checkbox" id="prop-holdposition" ${obj.holdPosition ? 'checked' : ''}>
+                                <label class="property-label !mb-0">Hold Position</label>
+                            </div>
+                            <div class="property-field !mb-0">
+                                <label class="property-label text-[10px]">Skill (1-10)</label>
+                                <input type="number" min="1" max="10" class="property-input px-2 py-1 text-xs" id="prop-skill" value="${obj.skill || 1}">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (category === 'buildings') {
+                const aircrafts = catalog.AIRCRAFTS || [];
+                const vehicles = catalog.VEHICLES || [];
+                const productionTypes = Array.from(new Set([...aircrafts, ...vehicles])).sort();
+                const factOpt = obj.factoryOptions || {};
+
+                return `
+                    <div class="property-group">
+                        <h3>Building Settings</h3>
+                        <div class="grid grid-cols-2 gap-2 mb-2">
+                            <div class="property-field checkbox-field flex items-center gap-2 !mb-0">
+                                <input type="checkbox" id="prop-capturable" ${obj.capturable ? 'checked' : ''}>
+                                <label class="property-label !mb-0">Capturable</label>
+                            </div>
+                            <div class="property-field !mb-0">
+                                <label class="property-label text-[10px]">Airbase</label>
+                                <input type="text" class="property-input px-2 py-1 text-xs" id="prop-airbase" value="${obj.Airbase || ''}" placeholder="e.g. Airbase Name">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 mb-2">
+                            <div class="property-field !mb-0">
+                                <label class="property-label text-[10px]">Production Type</label>
+                                <input type="text" list="factory-type-list" class="property-input px-2 py-1 text-xs" id="prop-factory-type" value="${factOpt.productionType || ''}" placeholder="Aircraft/Vehicle or Custom...">
+                                <datalist id="factory-type-list">
+                                    ${productionTypes.map(f => `<option value="${f}">`).join('')}
+                                </datalist>
+                            </div>
+                            <div class="property-field !mb-0">
+                                <label class="property-label text-[10px]">Production Time (s)</label>
+                                <input type="number" class="property-input px-2 py-1 text-xs" id="prop-factory-time" value="${factOpt.productionTime !== undefined ? factOpt.productionTime : 60}">
+                            </div>
+                        </div>
+                        <div class="property-field !mb-0">
+                            <label class="property-label text-[10px]">Placement Offset</label>
+                            <input type="number" step="0.1" class="property-input px-2 py-1 text-xs" id="prop-placementoffset" value="${obj.placementOffset || 0}">
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (category === 'missiles') {
+                return `
+                    <div class="property-group">
+                        <h3>Missile Settings</h3>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="property-field !mb-0">
+                                <label class="property-label text-[10px]">Start Speed</label>
+                                <input type="number" step="1" class="property-input px-2 py-1 text-xs" id="prop-startingspeed" value="${obj.startingSpeed || 0}">
+                            </div>
+                            <div class="property-field !mb-0">
+                                <label class="property-label text-[10px]">Target Unit</label>
+                                <input type="text" class="property-input px-2 py-1 text-xs" id="prop-targetunit" value="${obj.targetUnitName || ''}">
+                            </div>
+                            <div class="property-field !mb-0">
+                                <label class="property-label text-[10px]">Guiding Unit</label>
+                                <input type="text" class="property-input px-2 py-1 text-xs" id="prop-guidingunit" value="${obj.guidingUnit || ''}">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            return '';
+        }
+
+        function renderWaypointsSectionHTML(obj, category) {
+            if (category === 'scenery' || category === 'buildings' || category === 'containers') return '';
+
+            const waypoints = Array.isArray(obj.waypoints) ? obj.waypoints : [];
+
+            return `
+                <div class="property-group">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="!mb-0">Waypoints (${waypoints.length})</h3>
+                        <button class="px-2 py-0.5 text-[10px] bg-green-600 hover:bg-green-500 text-white rounded" onclick="window.addWaypointToSelected()">+ Add</button>
+                    </div>
+                    <div id="waypoints-container" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                        ${waypoints.length === 0 ? '<div class="text-[10px] text-gray-400 italic">No waypoints set</div>' : ''}
+                        ${waypoints.map((wp, i) => `
+                            <div class="waypoint-card p-2 bg-[#252526] border border-[#3c3c3c] rounded text-xs">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="font-bold text-[10px] text-blue-400">#${i + 1}</span>
+                                    <button class="text-red-400 hover:text-red-300 text-[10px]" onclick="window.removeWaypointFromSelected(${i})">🗑️ Delete</button>
+                                </div>
+                                <div class="grid grid-cols-4 gap-1">
+                                    <div>
+                                        <label class="text-[9px] text-gray-400">X</label>
+                                        <input type="number" step="1" class="wp-x property-input p-0.5 text-[10px]" value="${wp.x || 0}">
+                                    </div>
+                                    <div>
+                                        <label class="text-[9px] text-gray-400">Y</label>
+                                        <input type="number" step="1" class="wp-y property-input p-0.5 text-[10px]" value="${wp.y || 0}">
+                                    </div>
+                                    <div>
+                                        <label class="text-[9px] text-gray-400">Z</label>
+                                        <input type="number" step="1" class="wp-z property-input p-0.5 text-[10px]" value="${wp.z || 0}">
+                                    </div>
+                                    <div>
+                                        <label class="text-[9px] text-gray-400">Spd</label>
+                                        <input type="number" step="1" class="wp-speed property-input p-0.5 text-[10px]" value="${wp.speed || 0}">
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        window.addWaypointToSelected = function() {
+            if (!selectedObject) return;
+            if (!Array.isArray(selectedObject.waypoints)) selectedObject.waypoints = [];
+            selectedObject.waypoints.push({ x: 0, y: 0, z: 0, speed: 0 });
+            showProperties(selectedObject);
+        };
+
+        window.removeWaypointFromSelected = function(idx) {
+            if (!selectedObject || !Array.isArray(selectedObject.waypoints)) return;
+            selectedObject.waypoints.splice(idx, 1);
+            showProperties(selectedObject);
+        };
+
         // Show properties panel
         function showProperties(obj) {
             document.getElementById('no-selection').style.display = 'none';
             const form = document.getElementById('properties-form');
             form.style.display = 'block';
 
+            const category = getEntityCategory(obj);
             const euler = quaternionToEuler(obj.rotation);
 
             // quaternionToEuler already returns degrees, so just normalize to 0-360 range
@@ -2023,6 +2273,10 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                     </div>
                 </div>
 
+                ${renderCaptureSectionHTML(obj, category)}
+                ${renderCategorySectionHTML(obj, category)}
+                ${renderWaypointsSectionHTML(obj, category)}
+
                 <div class="property-group">
                     <h3>Actions</h3>
                     <div class="grid grid-cols-2 gap-2 mb-2">
@@ -2053,6 +2307,10 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             if (!document.getElementById('prop-rot-pitch')) return;
 
             try {
+                const category = getEntityCategory(selectedObject);
+                const isVehicle = category === 'vehicles' || category === 'vehicle';
+                const defaultCapVal = isVehicle ? 1.0 : 0.0;
+
                 // Get values from form (in degrees)
                 const pitch = parseFloat(document.getElementById('prop-rot-pitch').value);
                 const yaw = parseFloat(document.getElementById('prop-rot-yaw').value);
@@ -2071,6 +2329,79 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 selectedObject.rotation = quat;
                 selectedObject.indestructible = document.getElementById('prop-indestructible').checked;
                 selectedObject.spawnTiming = document.getElementById('prop-spawntiming').value;
+
+                // Update Capture Overrides
+                const capStrChk = document.getElementById('prop-cap-str-chk');
+                if (capStrChk) {
+                    const strVal = parseFloat(document.getElementById('prop-cap-str-val')?.value);
+                    selectedObject.CaptureStrength = {
+                        IsOverride: capStrChk.checked,
+                        Value: !isNaN(strVal) ? strVal : defaultCapVal
+                    };
+                }
+
+                const capDefChk = document.getElementById('prop-cap-def-chk');
+                if (capDefChk) {
+                    const defVal = parseFloat(document.getElementById('prop-cap-def-val')?.value);
+                    selectedObject.CaptureDefense = {
+                        IsOverride: capDefChk.checked,
+                        Value: !isNaN(defVal) ? defVal : defaultCapVal
+                    };
+                }
+
+                // Category-specific property saves
+                if (category === 'aircraft') {
+                    selectedObject.playerControlled = document.getElementById('prop-playercontrolled')?.checked || false;
+                    selectedObject.playerControlledPriority = parseInt(document.getElementById('prop-playerpriority')?.value) || 0;
+                    selectedObject.skill = parseFloat(document.getElementById('prop-skill')?.value) || 1;
+                    if (document.getElementById('prop-fuel')) selectedObject.fuel = parseFloat(document.getElementById('prop-fuel').value);
+                    if (document.getElementById('prop-livery')) selectedObject.livery = document.getElementById('prop-livery').value;
+                    if (document.getElementById('prop-savedloadout')) {
+                        const loadoutVal = document.getElementById('prop-savedloadout').value;
+                        try {
+                            selectedObject.savedLoadout = JSON.parse(loadoutVal);
+                        } catch(e) {
+                            selectedObject.savedLoadout = loadoutVal;
+                        }
+                    }
+                } else if (category === 'vehicles' || category === 'ships') {
+                    selectedObject.holdPosition = document.getElementById('prop-holdposition')?.checked || false;
+                    selectedObject.skill = parseFloat(document.getElementById('prop-skill')?.value) || 1;
+                } else if (category === 'buildings') {
+                    if (document.getElementById('prop-capturable')) selectedObject.capturable = document.getElementById('prop-capturable').checked;
+                    if (document.getElementById('prop-airbase')) selectedObject.Airbase = document.getElementById('prop-airbase').value;
+                    
+                    const prodType = document.getElementById('prop-factory-type')?.value;
+                    const prodTime = parseFloat(document.getElementById('prop-factory-time')?.value);
+                    if (prodType || !isNaN(prodTime)) {
+                        selectedObject.factoryOptions = {
+                            productionType: prodType || '',
+                            productionTime: !isNaN(prodTime) ? prodTime : 60
+                        };
+                    }
+                    if (document.getElementById('prop-placementoffset')) {
+                        selectedObject.placementOffset = parseFloat(document.getElementById('prop-placementoffset').value) || 0;
+                    }
+                } else if (category === 'missiles') {
+                    if (document.getElementById('prop-startingspeed')) selectedObject.startingSpeed = parseFloat(document.getElementById('prop-startingspeed').value) || 0;
+                    if (document.getElementById('prop-targetunit')) selectedObject.targetUnitName = document.getElementById('prop-targetunit').value;
+                    if (document.getElementById('prop-guidingunit')) selectedObject.guidingUnit = document.getElementById('prop-guidingunit').value;
+                }
+
+                // Waypoints update from card inputs
+                const wpCards = document.querySelectorAll('.waypoint-card');
+                if (wpCards.length > 0) {
+                    const updatedWps = [];
+                    wpCards.forEach((card, idx) => {
+                        const x = parseFloat(card.querySelector('.wp-x')?.value) || 0;
+                        const y = parseFloat(card.querySelector('.wp-y')?.value) || 0;
+                        const z = parseFloat(card.querySelector('.wp-z')?.value) || 0;
+                        const speed = parseFloat(card.querySelector('.wp-speed')?.value) || 0;
+                        const orig = (selectedObject.waypoints && selectedObject.waypoints[idx]) ? selectedObject.waypoints[idx] : {};
+                        updatedWps.push({ ...orig, x, y, z, speed });
+                    });
+                    selectedObject.waypoints = updatedWps;
+                }
 
                 // Update 3D mesh (negate X for correct direction)
                 const mesh = objectMeshes.get(selectedObject.UniqueName);

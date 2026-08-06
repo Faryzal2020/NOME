@@ -302,89 +302,146 @@
 </div>
 
 <div id="entity-editor-modal" class="modal">
-    <div class="modal-content">
-        <h2 class="text-xl font-bold mb-4">Edit Selected Entities</h2>
-        <div class="mb-2 text-sm text-text-secondary">
-            Editing <span id="entity-edit-count" class="text-text-accent font-bold">0</span> entities
-        </div>
-
-        <div class="mb-4 border-b border-gray-700 pb-4">
-            <label class="flex items-center gap-2 mb-2">
-                <input type="checkbox" id="entity-edit-rename" class="w-4 h-4">
-                <span class="font-semibold">Rename entities</span>
-            </label>
-            <div id="entity-rename-section" class="ml-6 space-y-2" style="display: none;">
-                <div>
-                    <label class="block text-sm mb-1">Base Name</label>
-                    <input type="text" id="entity-base-name" placeholder="e.g., Unit"
-                        class="w-full px-3 py-2 bg-bg-tertiary border border-gray-600 rounded text-text-primary">
-                </div>
-                <div>
-                    <label class="block text-sm mb-1">Starting Number</label>
-                    <input type="number" id="entity-start-number" value="1" min="1"
-                        class="w-full px-3 py-2 bg-bg-tertiary border border-gray-600 rounded text-text-primary">
-                </div>
-                <div class="text-xs text-text-secondary">
-                    Will generate: BaseName_1, BaseName_2, BaseName_3, etc.
+    <div class="modal-content !max-w-5xl !w-[92vw] flex flex-col max-h-[85vh] p-5 overflow-hidden">
+        <div class="modal-header pb-3 mb-3 border-b border-gray-700 shrink-0 flex justify-between items-center">
+            <div>
+                <h2 class="text-lg font-bold text-text-primary">Edit Selected Entities</h2>
+                <div class="text-xs text-text-secondary mt-0.5">
+                    Editing <span id="entity-edit-count" class="text-text-accent font-bold">0</span> entities
                 </div>
             </div>
         </div>
 
-        <div class="mb-4 border-b border-gray-700 pb-4">
-            <label class="flex items-center gap-2 mb-2">
-                <input type="checkbox" id="entity-edit-faction" class="w-4 h-4">
-                <span class="font-semibold">Change Faction</span>
-            </label>
-            <div id="entity-faction-section" class="ml-6 mt-2" style="display: none;">
-                <select id="entity-faction-value" class="w-full px-3 py-2 bg-bg-tertiary border border-gray-600 rounded text-text-primary">
-                    <option value="Boscali">Boscali (BDF)</option>
-                    <option value="Primeva">Primeva (PALA)</option>
-                    <option value="Neutral">Neutral</option>
-                </select>
-            </div>
-        </div>
-
-        <div class="mb-4">
-            <label class="flex items-center gap-2">
-                <input type="checkbox" id="entity-edit-holdposition" class="w-4 h-4">
-                <span class="font-semibold">Change Hold Position</span>
-                <span id="holdposition-applicable-count" class="text-text-secondary text-xs">(0 applicable)</span>
-            </label>
-            <div id="entity-holdposition-section" class="mt-4 p-3 bg-bg-tertiary rounded border border-gray-700" style="display: none;">
-                <div class="flex items-center gap-2">
-                    <input type="checkbox" id="entity-holdposition-value" class="w-4 h-4">
-                    <label for="entity-holdposition-value" class="text-sm font-medium">Hold Position</label>
-                </div>
-            </div>
-
-            <div class="mb-4">
-                <label class="flex items-center gap-2">
-                    <input type="checkbox" id="entity-edit-rotation" class="w-4 h-4">
-                    <span class="font-semibold">Change Rotation</span>
-                </label>
-                <div id="entity-rotation-section" class="mt-4 p-3 bg-bg-tertiary rounded border border-gray-700" style="display: none;">
-                    <div class="text-sm font-medium mb-2 text-text-accent">Rotation (Euler Angles)</div>
-                    <div class="grid grid-cols-3 gap-2">
+        <div class="flex-1 overflow-y-auto pr-1 my-2">
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                <!-- Rename Entities -->
+                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                    <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
+                        <input type="checkbox" id="entity-edit-rename" class="w-4 h-4 rounded">
+                        <span class="font-semibold text-sm">Rename Entities</span>
+                    </label>
+                    <div id="entity-rename-section" class="space-y-2 transition-opacity">
                         <div>
-                            <label class="block text-xs text-text-secondary mb-1">Pitch</label>
-                            <input type="number" id="entity-rot-pitch" step="0.1" value="0" class="w-full px-2 py-1 bg-bg-secondary border border-gray-600 rounded text-sm">
+                            <label class="block text-xs text-text-secondary mb-1">Base Name</label>
+                            <input type="text" id="entity-base-name" placeholder="e.g., Unit"
+                                class="w-full px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
                         </div>
                         <div>
-                            <label class="block text-xs text-text-secondary mb-1">Yaw</label>
-                            <input type="number" id="entity-rot-yaw" step="0.1" value="0" class="w-full px-2 py-1 bg-bg-secondary border border-gray-600 rounded text-sm">
+                            <label class="block text-xs text-text-secondary mb-1">Starting Number</label>
+                            <input type="number" id="entity-start-number" value="1" min="1"
+                                class="w-full px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Change Faction -->
+                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                    <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
+                        <input type="checkbox" id="entity-edit-faction" class="w-4 h-4 rounded">
+                        <span class="font-semibold text-sm">Change Faction</span>
+                    </label>
+                    <div id="entity-faction-section" class="mt-1 transition-opacity">
+                        <label class="block text-xs text-text-secondary mb-1">Target Faction</label>
+                        <select id="entity-faction-value" class="w-full px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                            <option value="Boscali">Boscali (BDF)</option>
+                            <option value="Primeva">Primeva (PALA)</option>
+                            <option value="Neutral">Neutral</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Change Hold Position -->
+                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                    <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
+                        <input type="checkbox" id="entity-edit-holdposition" class="w-4 h-4 rounded">
+                        <span class="font-semibold text-sm">Hold Position</span>
+                        <span id="holdposition-applicable-count" class="text-text-secondary text-[11px] ml-auto">(0 applicable)</span>
+                    </label>
+                    <div id="entity-holdposition-section" class="mt-1 p-2 bg-bg-secondary rounded border border-gray-700/80 transition-opacity">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" id="entity-holdposition-value" class="w-4 h-4 rounded">
+                            <label for="entity-holdposition-value" class="text-xs font-medium">Enable Hold Position</label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Skill Level -->
+                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                    <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
+                        <input type="checkbox" id="entity-edit-skill" class="w-4 h-4 rounded">
+                        <span class="font-semibold text-sm">Change Skill Level</span>
+                    </label>
+                    <div id="entity-skill-section" class="mt-1 transition-opacity">
+                        <label class="block text-xs text-text-secondary mb-1">Rating (1 - 10)</label>
+                        <input type="number" id="entity-skill-value" min="1" max="10" value="1" class="w-full px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                    </div>
+                </div>
+
+                <!-- Capture Strength Override -->
+                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                    <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
+                        <input type="checkbox" id="entity-edit-capture" class="w-4 h-4 rounded">
+                        <span class="font-semibold text-sm">Capture Strength</span>
+                    </label>
+                    <div id="entity-capture-section" class="mt-1 space-y-2 transition-opacity">
+                        <div class="flex items-center gap-2">
+                            <label class="flex items-center gap-1 text-xs cursor-pointer shrink-0">
+                                <input type="checkbox" id="entity-cap-override-chk" onchange="document.getElementById('entity-cap-value').disabled = !this.checked">
+                                <span>Override</span>
+                            </label>
+                            <input type="number" step="0.1" id="entity-cap-value" value="0.0" disabled class="flex-1 px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Factory Options -->
+                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm flex flex-col justify-between">
+                    <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
+                        <input type="checkbox" id="entity-edit-factory" class="w-4 h-4 rounded">
+                        <span class="font-semibold text-sm">Factory Options</span>
+                    </label>
+                    <div id="entity-factory-section" class="space-y-1.5 transition-opacity">
+                        <div>
+                            <label class="block text-[11px] text-text-secondary mb-0.5">Production Type</label>
+                            <input type="text" id="entity-factory-type-value" list="bulk-factory-type-list" placeholder="e.g., Multirole1, Cricket..." class="w-full px-2.5 py-1 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                            <datalist id="bulk-factory-type-list"></datalist>
                         </div>
                         <div>
-                            <label class="block text-xs text-text-secondary mb-1">Roll</label>
-                            <input type="number" id="entity-rot-roll" step="0.1" value="0" class="w-full px-2 py-1 bg-bg-secondary border border-gray-600 rounded text-sm">
+                            <label class="block text-[11px] text-text-secondary mb-0.5">Production Time (s)</label>
+                            <input type="number" id="entity-factory-time-value" value="60" class="w-full px-2.5 py-1 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rotation Card (Full Width Span across Columns) -->
+                <div class="p-3 bg-bg-tertiary rounded-lg border border-gray-700 shadow-sm md:col-span-2 lg:col-span-3 flex flex-col justify-between">
+                    <label class="flex items-center gap-2 mb-2 cursor-pointer border-b border-gray-700/60 pb-2">
+                        <input type="checkbox" id="entity-edit-rotation" class="w-4 h-4 rounded">
+                        <span class="font-semibold text-sm">Rotation (Euler Angles)</span>
+                    </label>
+                    <div id="entity-rotation-section" class="transition-opacity">
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs text-text-secondary mb-1">Pitch (°)</label>
+                                <input type="number" id="entity-rot-pitch" step="0.1" value="0" class="w-full px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-text-secondary mb-1">Yaw (°)</label>
+                                <input type="number" id="entity-rot-yaw" step="0.1" value="0" class="w-full px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-text-secondary mb-1">Roll (°)</label>
+                                <input type="number" id="entity-rot-roll" step="0.1" value="0" class="w-full px-2.5 py-1.5 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary">
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="flex gap-2 justify-end border-t border-gray-700 pt-4">
-            <button id="btn-entity-edit-cancel" class="btn-secondary">Cancel</button>
-            <button id="btn-entity-edit-apply" class="btn-primary">Apply Changes</button>
+        <div class="modal-footer shrink-0 pt-3 mt-2 border-t border-gray-700 flex justify-end gap-3">
+            <button id="btn-entity-edit-cancel" class="btn-secondary text-xs px-4 py-2">Cancel</button>
+            <button id="btn-entity-edit-apply" class="btn-primary text-xs px-4 py-2">Apply Changes</button>
         </div>
     </div>
 </div>

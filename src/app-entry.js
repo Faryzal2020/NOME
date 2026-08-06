@@ -3,6 +3,7 @@ import './three-globals.js';
 import './style.css';
 
 // 2D Editor Dependencies & Modules
+import '../public/js/catalog-data.js';
 import '../public/js/state-manager.js';
 import '../public/js/api-client.js';
 import './geometry-utils.js';
