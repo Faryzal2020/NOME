@@ -595,3 +595,24 @@
         </div>
     </div>
 </div>
+
+<!-- Save Loadout Preset Modal -->
+<div id="save-preset-modal" class="modal">
+    <div class="modal-content max-w-md flex flex-col p-5 bg-bg-secondary border border-gray-700 rounded-lg shadow-xl">
+        <h3 class="text-lg font-bold text-text-primary mb-1">Save Aircraft Preset Loadout</h3>
+        <p class="text-xs text-text-secondary mb-4">Enter a unique name for this <span id="save-preset-actype-label" class="font-semibold text-accent"></span> loadout preset.</p>
+        
+        <input type="hidden" id="save-preset-actype">
+        
+        <div class="mb-4">
+            <label for="preset-name-input" class="block text-xs font-medium text-text-secondary mb-1">Preset Name</label>
+            <input type="text" id="preset-name-input" class="w-full px-3 py-2 bg-bg-tertiary border border-gray-600 rounded text-sm text-text-primary focus:border-blue-500 focus:outline-none" placeholder="e.g. FastBomber1_Loadout_1">
+            <div id="save-preset-error" class="hidden text-xs text-red-400 font-medium mt-1.5 flex items-center gap-1"></div>
+        </div>
+
+        <div class="flex justify-end gap-2.5 pt-2 border-t border-gray-700/60">
+            <button id="btn-save-preset-cancel" type="button" class="btn-secondary text-xs px-3 py-1.5">Cancel</button>
+            <button id="btn-save-preset-confirm" type="button" class="btn-primary text-xs px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded">Save Preset</button>
+        </div>
+    </div>
+</div>

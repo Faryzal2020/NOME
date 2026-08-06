@@ -19,12 +19,19 @@ class APIClient {
                 ...options
             });
 
-            if (!response.ok) {
-                const error = await response.json();
-                throw new Error(error.error || 'Request failed');
+            const contentType = response.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) {
+                const text = await response.text();
+                throw new Error(`Server returned HTML instead of JSON (${response.status}). Please restart your server process (npm run start/dev) to pick up new API routes.`);
             }
 
-            return await response.json();
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || 'Request failed');
+            }
+
+            return data;
         } catch (err) {
             console.error(`API Error (${endpoint}):`, err);
             throw err;
@@ -116,8 +123,20 @@ class APIClient {
                 entities,
                 targetId,
                 targetType,
-                completeOrder
             })
+        });
+    }
+
+    // ========== Loadout Operations ==========
+
+    async getAircraftLoadouts(aircraftType) {
+        return this.request(`/api/loadout/${encodeURIComponent(aircraftType)}`);
+    }
+
+    async saveAircraftLoadout(aircraftType, LoadoutName, Selected) {
+        return this.request(`/api/loadout/${encodeURIComponent(aircraftType)}`, {
+            method: 'POST',
+            body: JSON.stringify({ LoadoutName, Selected })
         });
     }
 }

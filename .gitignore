@@ -1,9 +1,10 @@
 backup
+config.json
 docs
 outdated
 node_modules
 .env
 .agent
-prefab
-config.json
+prefab/*
+objects/*
 dist

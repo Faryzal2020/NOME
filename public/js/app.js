@@ -16,6 +16,19 @@ window.refreshOutcomes = refreshOutcomes;
 let currentMission = null;
 let filteredEntities = [];
 let allEntities = [];
+const unsavedEntityNames = new Set();
+
+function updateSaveButtonState() {
+    const btnSave = document.getElementById('btn-save');
+    if (!btnSave) return;
+    if (unsavedEntityNames.size > 0) {
+        btnSave.innerHTML = '💾 Save <span class="inline-block w-2 h-2 rounded-full bg-amber-400 ml-1 animate-pulse" title="Unsaved changes"></span>';
+        btnSave.classList.add('border-amber-400/80');
+    } else {
+        btnSave.innerHTML = '💾 Save';
+        btnSave.classList.remove('border-amber-400/80');
+    }
+}
 
 // ==================== Unified History System ====================
 window.takeSnapshot = (description) => {
@@ -29,6 +42,7 @@ window.takeSnapshot = (description) => {
     }
     appState.set('mission', currentMission);
     appState.saveSnapshot(description);
+    updateSaveButtonState();
 };
 
 window.addEventListener('load', () => {
@@ -96,6 +110,8 @@ async function loadMission() {
     try {
         const response = await api.loadMission();
         currentMission = response.mission;
+        unsavedEntityNames.clear();
+        updateSaveButtonState();
         appState.setMission(response.mission, response.stats, response.path);
 
         // Update UI
@@ -149,11 +165,14 @@ async function saveMission() {
         }
 
         await api.saveMission(currentMission, description);
+        unsavedEntityNames.clear();
+        updateSaveButtonState();
 
-        // Reload backups
+        // Reload backups & update views
         await loadBackups();
+        await refreshEntities();
 
-        showNotification('Mission saved successfully', 'success');
+        showNotification('Mission saved to disk successfully', 'success');
     } catch (err) {
         console.error('Save failed:', err);
         showNotification('Failed to save: ' + err.message, 'error');
@@ -166,9 +185,49 @@ async function saveMission() {
 
 async function refreshEntities(filters = {}) {
     try {
-        const response = await api.getEntities(filters);
-        allEntities = response.entities;
-        filteredEntities = response.entities;
+        if (!currentMission) {
+            allEntities = [];
+        } else {
+            const categories = ['aircraft', 'vehicles', 'ships', 'buildings', 'scenery', 'missiles'];
+            allEntities = [];
+            categories.forEach(cat => {
+                if (Array.isArray(currentMission[cat])) {
+                    currentMission[cat].forEach(item => {
+                        allEntities.push({
+                            ...item,
+                            category: cat
+                        });
+                    });
+                }
+            });
+        }
+
+        const searchInput = document.getElementById('entity-search');
+        const catSelect = document.getElementById('filter-category');
+        const facSelect = document.getElementById('filter-faction');
+
+        const pattern = (filters.pattern !== undefined ? filters.pattern : (searchInput ? searchInput.value : '')) || '';
+        const categoryFilter = filters.category || (catSelect ? catSelect.value : 'all');
+        const factionFilter = filters.faction || (facSelect ? facSelect.value : 'all');
+
+        const patLower = pattern.trim().toLowerCase();
+
+        filteredEntities = allEntities.filter(entity => {
+            if (categoryFilter && categoryFilter !== 'all' && entity.category !== categoryFilter) {
+                return false;
+            }
+            if (factionFilter && factionFilter !== 'all' && (entity.faction || 'Neutral') !== factionFilter && entity.faction !== factionFilter) {
+                return false;
+            }
+            if (patLower) {
+                const uName = (entity.UniqueName || '').toLowerCase();
+                const typeName = (entity.type || '').toLowerCase();
+                if (!uName.includes(patLower) && !typeName.includes(patLower)) {
+                    return false;
+                }
+            }
+            return true;
+        });
 
         renderEntityList(filteredEntities);
         updateEntityCount();
@@ -198,20 +257,28 @@ function renderEntityList(entities) {
             item.classList.add('selected');
         }
 
+        const isUnsaved = unsavedEntityNames.has(entity.UniqueName);
+        const unsavedMarker = isUnsaved 
+            ? `<span class="inline-block w-2 h-2 rounded-full bg-amber-400 ml-1.5 shrink-0" title="Unsaved changes in memory">•</span>` 
+            : '';
+
         const categoryColor = getCategoryColor(entity.category);
 
         item.innerHTML = `
-            <div class="flex items-center gap-3 flex-1">
-                <div class="w-1 h-8 rounded" style="background-color: ${categoryColor}"></div>
-                <div class="flex-1">
-                    <div class="font-medium">${entity.UniqueName}</div>
-                    <div class="text-sm text-text-secondary">
+            <div class="flex items-center gap-3 flex-1 truncate mr-2">
+                <div class="w-1 h-8 rounded shrink-0" style="background-color: ${categoryColor}"></div>
+                <div class="flex-1 truncate">
+                    <div class="font-medium flex items-center">
+                        <span class="truncate">${entity.UniqueName}</span>
+                        ${unsavedMarker}
+                    </div>
+                    <div class="text-sm text-text-secondary truncate">
                         ${entity.type} • ${entity.category} • ${entity.faction || 'Neutral'}
                     </div>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
-                <div class="text-text-secondary text-sm mr-2">
+            <div class="flex items-center gap-2 shrink-0">
+                <div class="text-text-secondary text-sm mr-2 hidden sm:block">
                     ${entity.globalPosition ? `(${Math.round(entity.globalPosition.x)}, ${Math.round(entity.globalPosition.z)})` : ''}
                 </div>
                 <button class="btn-view-3d flex items-center gap-1 px-2 py-1 bg-gradient-to-r from-cyan-700 to-teal-700 text-white rounded text-xs font-semibold hover:opacity-90 transition-opacity" title="View in 3D Scenery Viewer">
@@ -1173,6 +1240,37 @@ function showEntityEditorModal() {
         return { isUniform: true, isApplicable: true, value: firstVal };
     }
 
+    // Helper to asynchronously refresh preset options for a specific aircraft type card
+    async function refreshAircraftPresets(acType, selectedName = '') {
+        const loadoutTypesContainer = document.getElementById('entity-loadout-types-container');
+        if (!loadoutTypesContainer) return [];
+        const selectEl = loadoutTypesContainer.querySelector(`.ac-preset-select[data-ac-type="${acType}"]`);
+        if (!selectEl) return [];
+        try {
+            const res = await window.api.getAircraftLoadouts(acType);
+            const loadouts = (res && res.loadouts && Array.isArray(res.loadouts)) ? res.loadouts : [];
+            
+            let optionsHTML = '<option value="">Select Preset...</option>';
+            loadouts.forEach(ld => {
+                const name = ld.LoadoutName || 'Unnamed Preset';
+                const keys = (ld.Selected && Array.isArray(ld.Selected))
+                    ? ld.Selected.map(s => s.Key).filter(Boolean)
+                    : [];
+                const keysStr = keys.slice(0, 3).join(', ') + (keys.length > 3 ? '...' : '');
+                const displayLabel = keysStr ? `${name} (${keysStr})` : name;
+                const isSelected = selectedName && name.toLowerCase() === selectedName.toLowerCase();
+                const valStr = encodeURIComponent(JSON.stringify(ld));
+                optionsHTML += `<option value="${valStr}" ${isSelected ? 'selected' : ''}>${displayLabel}</option>`;
+            });
+            selectEl.innerHTML = optionsHTML;
+            return loadouts;
+        } catch (err) {
+            console.error(`Failed to load presets for ${acType}:`, err);
+            selectEl.innerHTML = '<option value="">Select Preset...</option>';
+            return [];
+        }
+    }
+
     // Helper to toggle section enabled state & visual greyed out status
     function setSectionState(checkbox, section) {
         const isChecked = checkbox.checked;
@@ -1437,7 +1535,6 @@ function showEntityEditorModal() {
     }
 
     if (aircraftObjs.length > 0 && loadoutTypesContainer) {
-        const catalogLoadouts = (window.MISSION_CATALOG && window.MISSION_CATALOG.LOADOUTS) ? window.MISSION_CATALOG.LOADOUTS : {};
         const catalogHardpoints = (window.MISSION_CATALOG && window.MISSION_CATALOG.HARDPOINTS) ? window.MISSION_CATALOG.HARDPOINTS : {};
 
         // Group selected aircraft by type
@@ -1453,7 +1550,6 @@ function showEntityEditorModal() {
         Object.keys(aircraftsByType).sort().forEach(acType => {
             const units = aircraftsByType[acType];
             const hpCatalog = catalogHardpoints[acType];
-            const presets = catalogLoadouts[acType] || [];
 
             // Determine slot count
             let maxExistingSlots = 0;
@@ -1467,33 +1563,17 @@ function showEntityEditorModal() {
 
             const numSlots = (hpCatalog && hpCatalog.length > 0) ? hpCatalog.length : maxExistingSlots;
 
-            // Build presets HTML
-            let presetsHTML = '';
-            if (presets.length > 0) {
-                let optionsList = presets.map((presetJsonStr, pIdx) => {
-                    try {
-                        const parsed = JSON.parse(presetJsonStr);
-                        let label = `Preset ${pIdx + 1}`;
-                        if (parsed.Selected && Array.isArray(parsed.Selected)) {
-                            const keys = parsed.Selected.map(s => s.Key).filter(k => k);
-                            label = `Preset ${pIdx + 1}: ${keys.slice(0, 3).join(', ')}${keys.length > 3 ? '...' : ''}`;
-                        }
-                        return `<option value="${presetJsonStr.replace(/"/g, '&quot;')}">${label}</option>`;
-                    } catch(e) {
-                        return '';
-                    }
-                }).join('');
-
-                presetsHTML = `
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-[10px] text-text-secondary">Preset:</span>
-                        <select class="ac-preset-select px-2 py-0.5 bg-bg-tertiary border border-gray-600 rounded text-[11px] text-text-primary" data-ac-type="${acType}">
-                            <option value="">Select Preset...</option>
-                            ${optionsList}
-                        </select>
-                    </div>
-                `;
-            }
+            const presetsHTML = `
+                <div class="flex items-center gap-1.5">
+                    <span class="text-[10px] text-text-secondary">Preset:</span>
+                    <select class="ac-preset-select px-2 py-0.5 bg-bg-tertiary border border-gray-600 rounded text-[11px] text-text-primary max-w-[150px] truncate" data-ac-type="${acType}">
+                        <option value="">Select Preset...</option>
+                    </select>
+                    <button type="button" class="btn-save-preset px-2 py-0.5 text-[10px] bg-blue-600 hover:bg-blue-500 text-white rounded font-medium transition-colors cursor-pointer" data-ac-type="${acType}">
+                        Save Preset
+                    </button>
+                </div>
+            `;
 
             // Build slots HTML
             let slotsHTML = '';
@@ -1516,28 +1596,27 @@ function showEntityEditorModal() {
 
                     // Combine hpOptions with any unique existing keys to ensure full dropdown options
                     const allOptionKeys = Array.from(new Set([...hpOptions, ...existingKeys])).sort();
-
-                    const datalistId = `list-hp-${acType.replace(/[^a-zA-Z0-9_-]/g, '_')}-${slotIdx}`;
-                    const optionsHTML = allOptionKeys.map(k => {
-                        const displayLabel = (k === '') ? '(Empty / Unmounted)' : k;
-                        return `<option value="${k}">${displayLabel}</option>`;
-                    }).join('');
+                    const encodedOptions = encodeURIComponent(JSON.stringify(allOptionKeys));
 
                     slotsHTML += `
                         <div class="flex items-center gap-2 bg-bg-tertiary p-1.5 rounded border border-gray-700/80">
                             <span class="text-[10px] text-text-secondary font-bold w-12 shrink-0">Slot ${slotIdx + 1}</span>
-                            <div class="flex-1 relative">
-                                <input type="text" 
-                                    list="${datalistId}" 
-                                    class="ac-slot-input w-full px-2 py-1 bg-bg-secondary border border-gray-600 rounded text-xs text-text-primary focus:border-blue-500 focus:outline-none" 
-                                    value="${isUniform ? firstVal : ''}" 
-                                    placeholder="${isUniform ? 'Select or type weapon...' : 'Varied'}" 
-                                    data-ac-type="${acType}" 
-                                    data-slot-index="${slotIdx}"
-                                    data-touched="false">
-                                <datalist id="${datalistId}">
-                                    ${optionsHTML}
-                                </datalist>
+                            <div class="flex-1 relative ac-combobox-wrapper" data-options="${encodedOptions}">
+                                <div class="flex items-center">
+                                    <input type="text" 
+                                        class="ac-slot-input w-full px-2 py-1 bg-bg-secondary border border-gray-600 rounded-l text-xs text-text-primary focus:border-blue-500 focus:outline-none" 
+                                        value="${isUniform ? firstVal : ''}" 
+                                        placeholder="${isUniform ? 'Select or type weapon...' : 'Varied'}" 
+                                        data-ac-type="${acType}" 
+                                        data-slot-index="${slotIdx}"
+                                        data-touched="false"
+                                        autocomplete="off">
+                                    <button type="button" class="ac-combobox-toggle px-2 py-1 bg-bg-tertiary border border-l-0 border-gray-600 rounded-r text-gray-400 hover:text-white hover:bg-gray-700 text-[10px] transition-colors cursor-pointer" tabindex="-1">
+                                        ▼
+                                    </button>
+                                </div>
+                                <div class="ac-combobox-dropdown hidden absolute left-0 right-0 top-full mt-1 bg-gray-900 border border-gray-700 rounded-md shadow-2xl max-h-48 overflow-y-auto z-50 text-xs py-1">
+                                </div>
                             </div>
                         </div>
                     `;
@@ -1560,15 +1639,96 @@ function showEntityEditorModal() {
             `;
 
             loadoutTypesContainer.insertAdjacentHTML('beforeend', cardHTML);
+
+            // Populate presets asynchronously
+            refreshAircraftPresets(acType);
         });
 
-        // Add event listeners for slot input changes
-        loadoutTypesContainer.querySelectorAll('.ac-slot-input').forEach(inp => {
-            inp.addEventListener('input', () => {
-                inp.dataset.touched = "true";
+        // Initialize Custom Combobox handlers for all loadout slots
+        loadoutTypesContainer.querySelectorAll('.ac-combobox-wrapper').forEach(wrapper => {
+            let options = [];
+            try {
+                options = JSON.parse(decodeURIComponent(wrapper.dataset.options || '[]'));
+            } catch(e) {}
+
+            const input = wrapper.querySelector('.ac-slot-input');
+            const toggleBtn = wrapper.querySelector('.ac-combobox-toggle');
+            const dropdown = wrapper.querySelector('.ac-combobox-dropdown');
+            if (!input || !dropdown) return;
+
+            const renderDropdown = (filterQuery = '') => {
+                const currentVal = input.value.trim();
+                const query = filterQuery.toLowerCase();
+
+                const filtered = options.filter(k => {
+                    if (!query) return true;
+                    const displayLabel = (k === '') ? '(empty / unmounted)' : k;
+                    return displayLabel.toLowerCase().includes(query) || k.toLowerCase().includes(query);
+                });
+
+                if (filtered.length === 0) {
+                    dropdown.innerHTML = `<div class="px-2.5 py-1.5 text-text-secondary italic text-[11px]">Custom value: "${filterQuery}"</div>`;
+                    return;
+                }
+
+                dropdown.innerHTML = filtered.map(k => {
+                    const isSelected = (k === currentVal);
+                    const displayLabel = (k === '') ? '(Empty / Unmounted)' : k;
+                    return `
+                        <div class="ac-combobox-item px-2.5 py-1.5 hover:bg-blue-600 hover:text-white cursor-pointer transition-colors flex items-center justify-between text-[11px] ${isSelected ? 'bg-blue-900/60 text-blue-300 font-semibold' : 'text-text-primary'}" data-value="${k}">
+                            <span class="truncate">${displayLabel}</span>
+                            ${isSelected ? '<span class="text-[10px] text-blue-400 font-bold ml-2">✓</span>' : ''}
+                        </div>
+                    `;
+                }).join('');
+            };
+
+            const openDropdown = (filterQuery = '') => {
+                document.querySelectorAll('.ac-combobox-dropdown').forEach(d => {
+                    if (d !== dropdown) d.classList.add('hidden');
+                });
+                renderDropdown(filterQuery);
+                dropdown.classList.remove('hidden');
+            };
+
+            const closeDropdown = () => {
+                dropdown.classList.add('hidden');
+            };
+
+            input.addEventListener('focus', () => {
+                openDropdown('');
             });
-            inp.addEventListener('change', () => {
-                inp.dataset.touched = "true";
+
+            input.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openDropdown('');
+            });
+
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (dropdown.classList.contains('hidden')) {
+                        openDropdown('');
+                    } else {
+                        closeDropdown();
+                    }
+                });
+            }
+
+            input.addEventListener('input', (e) => {
+                input.dataset.touched = "true";
+                openDropdown(e.target.value);
+            });
+
+            dropdown.addEventListener('click', (e) => {
+                const item = e.target.closest('.ac-combobox-item');
+                if (item) {
+                    e.stopPropagation();
+                    const val = item.dataset.value;
+                    input.value = val;
+                    input.dataset.touched = "true";
+                    closeDropdown();
+                }
             });
         });
 
@@ -1579,7 +1739,7 @@ function showEntityEditorModal() {
                 if (!val) return;
                 const acType = e.target.dataset.acType;
                 try {
-                    const parsed = JSON.parse(val);
+                    const parsed = JSON.parse(decodeURIComponent(val));
                     if (parsed.Selected && Array.isArray(parsed.Selected)) {
                         const slotInputs = loadoutTypesContainer.querySelectorAll(`.ac-slot-input[data-ac-type="${acType}"]`);
                         slotInputs.forEach((inp, idx) => {
@@ -1590,6 +1750,58 @@ function showEntityEditorModal() {
                     }
                 } catch(err) {
                     console.error('Failed to parse preset JSON:', err);
+                }
+            });
+        });
+
+        // Add event listeners for Save Preset buttons
+        loadoutTypesContainer.querySelectorAll('.btn-save-preset').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                const acType = e.currentTarget.dataset.acType;
+                if (!acType) return;
+
+                // Collect current loadout values for this acType
+                const slotInputs = Array.from(loadoutTypesContainer.querySelectorAll(`.ac-slot-input[data-ac-type="${acType}"]`));
+                const currentSelected = slotInputs.map(inp => ({ Key: inp.value.trim() }));
+
+                // Fetch existing loadouts to determine incrementing default name
+                let existingLoadouts = [];
+                try {
+                    const res = await window.api.getAircraftLoadouts(acType);
+                    existingLoadouts = (res && res.loadouts && Array.isArray(res.loadouts)) ? res.loadouts : [];
+                } catch(e) {}
+
+                const existingNames = new Set(existingLoadouts.map(l => (l.LoadoutName || '').toLowerCase()));
+
+                let counter = 1;
+                let defaultName = `${acType}_Loadout_${counter}`;
+                while (existingNames.has(defaultName.toLowerCase())) {
+                    counter++;
+                    defaultName = `${acType}_Loadout_${counter}`;
+                }
+
+                // Setup modal
+                const modal = document.getElementById('save-preset-modal');
+                const acTypeInput = document.getElementById('save-preset-actype');
+                const acTypeLabel = document.getElementById('save-preset-actype-label');
+                const nameInput = document.getElementById('preset-name-input');
+                const errorEl = document.getElementById('save-preset-error');
+
+                if (!modal) return;
+
+                acTypeInput.value = acType;
+                if (acTypeLabel) acTypeLabel.textContent = acType;
+                if (nameInput) nameInput.value = defaultName;
+                if (errorEl) {
+                    errorEl.textContent = '';
+                    errorEl.classList.add('hidden');
+                }
+
+                modal.dataset.selected = JSON.stringify(currentSelected);
+                modal.classList.add('active');
+                if (nameInput) {
+                    nameInput.focus();
+                    nameInput.select();
                 }
             });
         });
@@ -1923,42 +2135,31 @@ function showEntityEditorModal() {
 
 async function applyEntityEdits() {
     const selectedEntities = Array.from(appState.get('selectedEntities'));
-    const renameEnabled = document.getElementById('entity-edit-rename').checked;
-    const editFaction = document.getElementById('entity-edit-faction').checked;
-    const newFaction = document.getElementById('entity-faction-value').value;
-    const editHoldPosition = document.getElementById('entity-edit-holdposition').checked;
-    const holdPositionValue = document.getElementById('entity-holdposition-value').checked ? 1 : 0;
-    const editSkill = document.getElementById('entity-edit-skill').checked;
-    const skillInputVal = document.getElementById('entity-skill-value').value;
-    const editCapture = document.getElementById('entity-edit-capture').checked;
-    const capStrInputVal = document.getElementById('entity-cap-str-val').value;
-    const capDefInputVal = document.getElementById('entity-cap-def-val').value;
+    const renameEnabled = document.getElementById('entity-edit-rename') ? document.getElementById('entity-edit-rename').checked : false;
+    const editFaction = document.getElementById('entity-edit-faction') ? document.getElementById('entity-edit-faction').checked : false;
+    const newFaction = document.getElementById('entity-faction-value') ? document.getElementById('entity-faction-value').value : '__VARIED__';
+    const editHoldPosition = document.getElementById('entity-edit-holdposition') ? document.getElementById('entity-edit-holdposition').checked : false;
+    const holdPositionValue = document.getElementById('entity-holdposition-value') && document.getElementById('entity-holdposition-value').checked ? 1 : 0;
+    const editSkill = document.getElementById('entity-edit-skill') ? document.getElementById('entity-edit-skill').checked : false;
+    const skillInputVal = document.getElementById('entity-skill-value') ? document.getElementById('entity-skill-value').value : '';
+    const editCapture = document.getElementById('entity-edit-capture') ? document.getElementById('entity-edit-capture').checked : false;
+    const capStrInputVal = document.getElementById('entity-cap-str-val') ? document.getElementById('entity-cap-str-val').value : '';
+    const capDefInputVal = document.getElementById('entity-cap-def-val') ? document.getElementById('entity-cap-def-val').value : '';
     const indInput = document.getElementById('entity-indestructible-val');
     const indChecked = indInput ? indInput.checked : false;
     const indIndeterminate = indInput ? indInput.indeterminate : false;
-    const editFactory = document.getElementById('entity-edit-factory').checked;
-    const factoryTypeVal = document.getElementById('entity-factory-type-value').value;
-    const factoryTimeInputVal = document.getElementById('entity-factory-time-value').value;
-    const editRotation = document.getElementById('entity-edit-rotation').checked;
+    const editFactory = document.getElementById('entity-edit-factory') ? document.getElementById('entity-edit-factory').checked : false;
+    const factoryTypeVal = document.getElementById('entity-factory-type-value') ? document.getElementById('entity-factory-type-value').value : '';
+    const factoryTimeInputVal = document.getElementById('entity-factory-time-value') ? document.getElementById('entity-factory-time-value').value : '';
+    const editRotation = document.getElementById('entity-edit-rotation') ? document.getElementById('entity-edit-rotation').checked : false;
 
-    let quaternion = null;
-    if (editRotation) {
-        const pitch = parseFloat(document.getElementById('entity-rot-pitch').value) || 0;
-        const yaw = parseFloat(document.getElementById('entity-rot-yaw').value) || 0;
-        const roll = parseFloat(document.getElementById('entity-rot-roll').value) || 0;
+    const editPlayerControlled = document.getElementById('entity-edit-player-controlled') ? document.getElementById('entity-edit-player-controlled').checked : false;
+    const editLoadout = document.getElementById('entity-edit-loadout') ? document.getElementById('entity-edit-loadout').checked : false;
+    const editLivery = document.getElementById('entity-edit-livery') ? document.getElementById('entity-edit-livery').checked : false;
+    const editStats = document.getElementById('entity-edit-stats') ? document.getElementById('entity-edit-stats').checked : false;
+    const editWaypoints = document.getElementById('entity-edit-waypoints') ? document.getElementById('entity-edit-waypoints').checked : false;
 
-        if (typeof window.eulerToQuaternion === 'function') {
-            quaternion = window.eulerToQuaternion(pitch, yaw, roll);
-        } else if (typeof eulerToQuaternion === 'function') {
-            quaternion = eulerToQuaternion(pitch, yaw, roll);
-        } else {
-            console.error('eulerToQuaternion not found! Check geometry-utils.js loading.');
-            showNotification('Error: Geometry utilities not loaded', 'error');
-            return;
-        }
-    }
-
-    if (!renameEnabled && !editFaction && !editHoldPosition && !editRotation && !editSkill && !editCapture && !editFactory) {
+    if (!renameEnabled && !editFaction && !editHoldPosition && !editRotation && !editSkill && !editCapture && !editFactory && !editPlayerControlled && !editLoadout && !editLivery && !editStats && !editWaypoints) {
         showNotification('Please select at least one action', 'error');
         return;
     }
@@ -1966,27 +2167,20 @@ async function applyEntityEdits() {
     try {
         showLoading(true);
 
-        const editRotation = document.getElementById('entity-edit-rotation') ? document.getElementById('entity-edit-rotation').checked : false;
         const rotPitchInputVal = document.getElementById('entity-rot-pitch') ? document.getElementById('entity-rot-pitch').value : '';
         const rotYawInputVal = document.getElementById('entity-rot-yaw') ? document.getElementById('entity-rot-yaw').value : '';
         const rotRollInputVal = document.getElementById('entity-rot-roll') ? document.getElementById('entity-rot-roll').value : '';
 
-        const editPlayerControlled = document.getElementById('entity-edit-player-controlled') ? document.getElementById('entity-edit-player-controlled').checked : false;
         const playerControlledVal = document.getElementById('entity-player-controlled-val') ? document.getElementById('entity-player-controlled-val').checked : false;
         const playerPriorityVal = document.getElementById('entity-player-priority-val') ? parseInt(document.getElementById('entity-player-priority-val').value) || 0 : 0;
 
-        const editLoadout = document.getElementById('entity-edit-loadout') ? document.getElementById('entity-edit-loadout').checked : false;
-        const editLivery = document.getElementById('entity-edit-livery') ? document.getElementById('entity-edit-livery').checked : false;
         const liveryVal = document.getElementById('entity-livery-val') ? document.getElementById('entity-livery-val').value : '1';
 
-        const editStats = document.getElementById('entity-edit-stats') ? document.getElementById('entity-edit-stats').checked : false;
         const fuelVal = document.getElementById('entity-fuel-val') ? parseFloat(document.getElementById('entity-fuel-val').value) : 1.0;
         const skillSliderVal = document.getElementById('entity-skill-slider-val') ? parseFloat(document.getElementById('entity-skill-slider-val').value) : 0.5;
         const braveryVal = document.getElementById('entity-bravery-val') ? parseFloat(document.getElementById('entity-bravery-val').value) : 0.5;
         const startingSpeedVal = document.getElementById('entity-starting-speed-val') ? parseInt(document.getElementById('entity-starting-speed-val').value) || 0 : 0;
 
-        const editWaypoints = document.getElementById('entity-edit-waypoints') ? document.getElementById('entity-edit-waypoints').checked : false;
-        const modalLoadoutSlots = window._currentModalLoadoutSlots || [];
         const modalWaypoints = window._currentModalWaypoints || [];
 
         let quaternion = null;
@@ -1996,6 +2190,8 @@ async function applyEntityEdits() {
             const roll = parseFloat(rotRollInputVal) || 0;
             if (typeof window.eulerToQuaternion === 'function') {
                 quaternion = window.eulerToQuaternion(pitch, yaw, roll);
+            } else if (typeof eulerToQuaternion === 'function') {
+                quaternion = eulerToQuaternion(pitch, yaw, roll);
             }
         }
 
@@ -2084,6 +2280,10 @@ async function applyEntityEdits() {
 
                 entity.UniqueName = newName;
                 allEntityNames.add(newName);
+                unsavedEntityNames.delete(oldName);
+                unsavedEntityNames.add(newName);
+            } else {
+                unsavedEntityNames.add(entity.UniqueName);
             }
 
             // 2. Faction change (Applies to all selected entities)
@@ -2167,12 +2367,11 @@ async function applyEntityEdits() {
             if (editLoadout && category === 'aircraft') {
                 const acType = entity.type || '';
                 const slotInputs = Array.from(document.querySelectorAll(`.ac-slot-input[data-ac-type="${acType}"]`));
-                const typeHasChanges = slotInputs.some(inp => inp.dataset.touched === 'true');
 
-                if (typeHasChanges && slotInputs.length > 0) {
+                if (slotInputs.length > 0) {
                     const existingSelected = (entity.savedLoadout && Array.isArray(entity.savedLoadout.Selected)) ? entity.savedLoadout.Selected : [];
                     const newSelected = slotInputs.map((inp, sIdx) => {
-                        if (inp.dataset.touched === 'true') {
+                        if (inp.dataset.touched === 'true' || inp.value !== '') {
                             return { Key: inp.value };
                         } else {
                             const existingKey = (existingSelected[sIdx] && existingSelected[sIdx].Key !== undefined) ? existingSelected[sIdx].Key : '';
@@ -2208,13 +2407,17 @@ async function applyEntityEdits() {
             updatedCount++;
         }
 
-        // Save mission
-        const desc = `Bulk edit ${updatedCount} entities`;
+        // Push to Undo/Redo history stack
+        const desc = `Bulk edit ${updatedCount} entity(ies)`;
         window.takeSnapshot('[2D] ' + desc);
-        await api.saveMission(currentMission, desc);
-        await loadMission();
 
-        let message = `Successfully updated ${updatedCount} entities`;
+        // Refresh UI views directly from in-memory currentMission
+        refreshEntities();
+        refreshObjectives();
+        refreshOutcomes();
+        updateSaveButtonState();
+
+        let message = `Applied changes to ${updatedCount} entity(ies) in memory. Click "Save" to write to file.`;
         showNotification(message, 'success');
         document.getElementById('entity-editor-modal').classList.remove('show');
         appState.clearSelection();
@@ -2289,5 +2492,102 @@ document.addEventListener('click', (e) => {
         window.objectiveEditor.createNewObjective();
     } else if (target.id === 'btn-new-outcome' && window.outcomeEditor) {
         window.outcomeEditor.createNewOutcome();
+    }
+});
+
+// Save Preset Modal event handlers
+document.addEventListener('DOMContentLoaded', () => {
+    const savePresetModal = document.getElementById('save-preset-modal');
+    const btnSavePresetCancel = document.getElementById('btn-save-preset-cancel');
+    const btnSavePresetConfirm = document.getElementById('btn-save-preset-confirm');
+    const presetNameInput = document.getElementById('preset-name-input');
+    const savePresetError = document.getElementById('save-preset-error');
+
+    if (btnSavePresetCancel && savePresetModal) {
+        btnSavePresetCancel.addEventListener('click', () => {
+            savePresetModal.classList.remove('active');
+        });
+    }
+
+    if (btnSavePresetConfirm && savePresetModal) {
+        btnSavePresetConfirm.addEventListener('click', async () => {
+            const acType = document.getElementById('save-preset-actype').value;
+            const name = presetNameInput ? presetNameInput.value.trim() : '';
+            const selectedStr = savePresetModal ? savePresetModal.dataset.selected : '[]';
+            let selected = [];
+            try {
+                selected = JSON.parse(selectedStr || '[]');
+            } catch(e) {}
+
+            if (!name) {
+                if (savePresetError) {
+                    savePresetError.textContent = 'Please enter a preset name.';
+                    savePresetError.classList.remove('hidden');
+                }
+                return;
+            }
+
+            // Duplicate check client-side first
+            try {
+                const existingRes = await window.api.getAircraftLoadouts(acType);
+                const existingList = (existingRes && existingRes.loadouts && Array.isArray(existingRes.loadouts)) ? existingRes.loadouts : [];
+                const isDup = existingList.some(item => item.LoadoutName && item.LoadoutName.toLowerCase() === name.toLowerCase());
+
+                if (isDup) {
+                    if (savePresetError) {
+                        savePresetError.textContent = `A loadout named "${name}" already exists for ${acType}.`;
+                        savePresetError.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                // Save via API
+                const saveRes = await window.api.saveAircraftLoadout(acType, name, selected);
+                if (saveRes && saveRes.success) {
+                    savePresetModal.classList.remove('active');
+                    // Refresh preset select for this aircraft type and auto-select the new loadout
+                    const loadoutTypesContainer = document.getElementById('entity-loadout-types-container');
+                    if (loadoutTypesContainer) {
+                        const selectEl = loadoutTypesContainer.querySelector(`.ac-preset-select[data-ac-type="${acType}"]`);
+                        if (selectEl) {
+                            let optionsHTML = '<option value="">Select Preset...</option>';
+                            (saveRes.loadouts || []).forEach(ld => {
+                                const ldName = ld.LoadoutName || 'Unnamed Preset';
+                                const keys = (ld.Selected && Array.isArray(ld.Selected))
+                                    ? ld.Selected.map(s => s.Key).filter(Boolean)
+                                    : [];
+                                const keysStr = keys.slice(0, 3).join(', ') + (keys.length > 3 ? '...' : '');
+                                const displayLabel = keysStr ? `${ldName} (${keysStr})` : ldName;
+                                const isSelected = ldName.toLowerCase() === name.toLowerCase();
+                                const valStr = encodeURIComponent(JSON.stringify(ld));
+                                optionsHTML += `<option value="${valStr}" ${isSelected ? 'selected' : ''}>${displayLabel}</option>`;
+                            });
+                            selectEl.innerHTML = optionsHTML;
+                        }
+                    }
+                    if (typeof showNotification === 'function') {
+                        showNotification(`Preset "${name}" saved successfully!`);
+                    }
+                } else {
+                    if (savePresetError) {
+                        savePresetError.textContent = (saveRes && saveRes.error) ? saveRes.error : 'Failed to save preset.';
+                        savePresetError.classList.remove('hidden');
+                    }
+                }
+            } catch (err) {
+                console.error('Error saving loadout preset:', err);
+                if (savePresetError) {
+                    savePresetError.textContent = err.message || 'Failed to save preset.';
+                    savePresetError.classList.remove('hidden');
+                }
+            }
+        });
+    }
+});
+
+// Close all active combobox dropdowns when clicking outside
+document.addEventListener('click', (e) => {
+    if (!e.target.closest('.ac-combobox-wrapper')) {
+        document.querySelectorAll('.ac-combobox-dropdown').forEach(d => d.classList.add('hidden'));
     }
 });

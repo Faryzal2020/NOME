@@ -727,6 +727,91 @@ app.post('/save', async (req, res) => {
     }
 });
 
+// ==================== Aircraft Preset Loadout Operations ====================
+
+const LOADOUT_DIR = path.join(__dirname, 'loadout');
+
+/**
+ * GET /api/loadout/:aircraftType - Get saved preset loadouts for an aircraft type
+ */
+app.get('/api/loadout/:aircraftType', async (req, res) => {
+    try {
+        const { aircraftType } = req.params;
+        const safeType = aircraftType.replace(/[^a-zA-Z0-9_\-]/g, '');
+        if (!safeType) {
+            return res.status(400).json({ error: 'Invalid aircraft type' });
+        }
+
+        await fs.mkdir(LOADOUT_DIR, { recursive: true });
+
+        const filePath = path.join(LOADOUT_DIR, `${safeType}.json`);
+        try {
+            const data = await fs.readFile(filePath, 'utf8');
+            const loadouts = JSON.parse(data);
+            return res.json({ success: true, loadouts: Array.isArray(loadouts) ? loadouts : [] });
+        } catch (e) {
+            return res.json({ success: true, loadouts: [] });
+        }
+    } catch (err) {
+        console.error('[Loadout] GET error:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+/**
+ * POST /api/loadout/:aircraftType - Save a new preset loadout for an aircraft type
+ */
+app.post('/api/loadout/:aircraftType', async (req, res) => {
+    try {
+        const { aircraftType } = req.params;
+        const { LoadoutName, Selected } = req.body;
+
+        const safeType = aircraftType.replace(/[^a-zA-Z0-9_\-]/g, '');
+        if (!safeType) {
+            return res.status(400).json({ error: 'Invalid aircraft type' });
+        }
+        if (!LoadoutName || typeof LoadoutName !== 'string' || !LoadoutName.trim()) {
+            return res.status(400).json({ error: 'LoadoutName is required' });
+        }
+        if (!Selected || !Array.isArray(Selected)) {
+            return res.status(400).json({ error: 'Selected array is required' });
+        }
+
+        await fs.mkdir(LOADOUT_DIR, { recursive: true });
+
+        const filePath = path.join(LOADOUT_DIR, `${safeType}.json`);
+        let loadouts = [];
+        try {
+            const data = await fs.readFile(filePath, 'utf8');
+            loadouts = JSON.parse(data);
+            if (!Array.isArray(loadouts)) loadouts = [];
+        } catch (e) {
+            loadouts = [];
+        }
+
+        const trimmedName = LoadoutName.trim();
+
+        // Duplicate check
+        const isDuplicate = loadouts.some(item => item.LoadoutName && item.LoadoutName.toLowerCase() === trimmedName.toLowerCase());
+        if (isDuplicate) {
+            return res.status(400).json({ error: `A loadout named "${trimmedName}" already exists for ${safeType}.` });
+        }
+
+        const newLoadout = {
+            LoadoutName: trimmedName,
+            Selected: Selected
+        };
+
+        loadouts.push(newLoadout);
+
+        await fs.writeFile(filePath, JSON.stringify(loadouts, null, 4), 'utf8');
+        res.json({ success: true, loadout: newLoadout, loadouts });
+    } catch (err) {
+        console.error('[Loadout] POST error:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // ==================== Prefab Operations ====================
 
 /**

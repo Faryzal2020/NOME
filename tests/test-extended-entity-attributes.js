@@ -29,10 +29,11 @@ assert(Array.isArray(catalog.SHIPS), 'SHIPS should be an array');
 assert(catalog.SHIPS.length > 0, 'Should harvest ship types');
 assert(Array.isArray(catalog.VEHICLES), 'VEHICLES should be an array');
 assert(catalog.VEHICLES.length > 0, 'Should harvest vehicle types');
-assert(typeof catalog.LOADOUTS === 'object', 'LOADOUTS should be an object');
 assert(typeof catalog.HARDPOINTS === 'object', 'HARDPOINTS should be an object');
+assert(Array.isArray(catalog.WEAPONKEYS), 'WEAPONKEYS should be an array');
+assert(catalog.WEAPONKEYS.length > 0, 'Should harvest weapon keys');
 
-console.log(`✓ Catalog Generator Passed! Found ${catalog.AIRCRAFTS.length} Aircrafts, ${catalog.SHIPS.length} Ships, ${catalog.VEHICLES.length} Vehicles, ${Object.keys(catalog.LOADOUTS).length} Loadout Maps, ${Object.keys(catalog.HARDPOINTS).length} Hardpoint Maps.`);
+console.log(`✓ Catalog Generator Passed! Found ${catalog.AIRCRAFTS.length} Aircrafts, ${catalog.SHIPS.length} Ships, ${catalog.VEHICLES.length} Vehicles, ${Object.keys(catalog.HARDPOINTS).length} Hardpoint Maps, ${catalog.WEAPONKEYS.length} Weapon Keys.`);
 
 // Test 3: Entity Attribute Roundtrip Serialization
 console.log('\n[Test 3] Testing Entity Attributes Serialization...');
