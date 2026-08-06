@@ -60,15 +60,135 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
         window.handleMultiRotationChange = handleMultiRotationChange;
         window.saveChanges = saveChanges;
         window.saveMissionToServer = saveMissionToServer;
+        window.fetchObjectTypes = fetchObjectTypes;
+
+        // Load bundled object definitions from objects/*.json via Vite glob
+        let bundledTypes = {};
+        try {
+            const objectFiles = import.meta.glob('../objects/*.json', { eager: true });
+            for (const path in objectFiles) {
+                const content = objectFiles[path].default || objectFiles[path];
+                Object.assign(bundledTypes, content);
+            }
+        } catch (e) {
+            console.warn('[ObjectTypes] Vite glob import warning:', e);
+        }
 
         // Object type definitions (dimensions in meters: X × Z × Y)
-        const OBJECT_TYPES = {
+        const OBJECT_TYPES = window.OBJECT_TYPES || Object.assign({
             'Platform_flat': { x: 50, z: 50, y: 2, shape: 'box', color: 0x808080 },
             'Cylinder2': { x: 25, z: 25, y: 50, shape: 'cylinder', color: 0x00ff88 },
             'Platform_large': { x: 200, z: 200, y: 20, shape: 'box', color: 0x6c8f6e },
-            // Default for undefined types
-            'default': { x: 10, z: 10, y: 10, shape: 'sphere', color: 0xff00ff }
-        };
+            // Default for undefined types (fallback to square box default)
+            'default': { x: 10, z: 10, y: 10, shape: 'box', color: 0x888888 }
+        }, bundledTypes);
+        window.OBJECT_TYPES = OBJECT_TYPES;
+
+        function getAllMissionObjects(mission) {
+            if (!mission) return [];
+            const categories = ['aircraft', 'vehicles', 'ships', 'buildings', 'scenery'];
+            const result = [];
+            categories.forEach(cat => {
+                if (Array.isArray(mission[cat])) {
+                    mission[cat].forEach(obj => {
+                        obj._category = cat;
+                        if (!obj.globalPosition) {
+                            obj.globalPosition = obj.position || obj.coordinate || { x: 0, y: 0, z: 0 };
+                        }
+                        if (!obj.rotation) {
+                            obj.rotation = { x: 0, y: 0, z: 0, w: 1 };
+                        }
+                        result.push(obj);
+                    });
+                }
+            });
+            return result;
+        }
+        window.getAllMissionObjects = getAllMissionObjects;
+
+        function syncMissionDataCategories() {
+            if (!missionData) return;
+            const categories = ['aircraft', 'vehicles', 'ships', 'buildings', 'scenery'];
+            categories.forEach(cat => {
+                if (!Array.isArray(missionData[cat])) {
+                    missionData[cat] = [];
+                } else {
+                    missionData[cat] = [];
+                }
+            });
+
+            sceneryObjects.forEach(obj => {
+                let cat = obj._category;
+                if (!cat || !categories.includes(cat)) {
+                    const typeDef = getObjectTypeDefinition(obj.type);
+                    if (typeDef && typeDef.category && categories.includes(typeDef.category.toLowerCase())) {
+                        cat = typeDef.category.toLowerCase();
+                    } else if (obj.factoryOptions !== undefined) {
+                        cat = 'buildings';
+                    } else {
+                        cat = 'scenery';
+                    }
+                    obj._category = cat;
+                }
+                missionData[cat].push(obj);
+            });
+        }
+        window.syncMissionDataCategories = syncMissionDataCategories;
+
+        function getObjectTypeDefinition(typeName) {
+            if (!typeName) return OBJECT_TYPES['default'] || { x: 10, z: 10, y: 10, shape: 'sphere', color: 0xff00ff };
+            if (OBJECT_TYPES[typeName]) return OBJECT_TYPES[typeName];
+            const lower = typeName.toLowerCase();
+            for (const key of Object.keys(OBJECT_TYPES)) {
+                if (key.toLowerCase() === lower) {
+                    return OBJECT_TYPES[key];
+                }
+            }
+            return OBJECT_TYPES['default'] || { x: 10, z: 10, y: 10, shape: 'sphere', color: 0xff00ff };
+        }
+        window.getObjectTypeDefinition = getObjectTypeDefinition;
+
+        function refreshAllObjectMeshes() {
+            if (!Array.isArray(sceneryObjects) || sceneryObjects.length === 0) return;
+            console.log(`[ObjectTypes] Refreshing 3D meshes for ${sceneryObjects.length} objects...`);
+            sceneryObjects.forEach(obj => {
+                const oldMesh = objectMeshes.get(obj.UniqueName);
+                if (oldMesh) {
+                    scene.remove(oldMesh);
+                    if (oldMesh.geometry) oldMesh.geometry.dispose();
+                }
+                const newMesh = createObjectMesh(obj);
+                scene.add(newMesh);
+                objectMeshes.set(obj.UniqueName, newMesh);
+            });
+        }
+        window.refreshAllObjectMeshes = refreshAllObjectMeshes;
+
+        async function fetchObjectTypes() {
+            try {
+                const response = await fetch('/api/object-types');
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data && Object.keys(data).length > 0) {
+                        Object.assign(OBJECT_TYPES, data);
+                        window.OBJECT_TYPES = OBJECT_TYPES;
+                        console.log(`[ObjectTypes] Loaded ${Object.keys(data).length} object types from server`);
+
+                        if (typeof window.populateItemSelect === 'function') {
+                            window.populateItemSelect();
+                        }
+                        if (typeof window.renderLibraryItems === 'function') {
+                            const subTab = document.querySelector('.library-sub-tab.active');
+                            const subTabName = subTab ? subTab.dataset.subtab : 'objects';
+                            window.renderLibraryItems(subTabName);
+                        }
+                        refreshAllObjectMeshes();
+                    }
+                }
+            } catch (err) {
+                console.warn('[ObjectTypes] Failed to fetch object types from server:', err.message);
+            }
+        }
 
         function normalizeAngle(deg) {
             while (deg < 0) deg += 360;
@@ -230,6 +350,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
         // Initialize Three.js scene
         function initThreeJS() {
+            // Fetch modular object definitions from server
+            fetchObjectTypes();
+
             const container = document.getElementById('canvas-container');
 
             // Scene
@@ -325,7 +448,7 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             if (TransformControlsClass) {
                 rotationControls = new TransformControlsClass(camera, renderer.domElement);
                 rotationControls.setMode('rotate');
-                rotationControls.setSpace('world');
+                rotationControls.setSpace('local');
                 rotationControls.setSize(1.2);
                 scene.add(rotationControls);
 
@@ -334,13 +457,14 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 });
 
                 let pivotStartPos = new THREE.Vector3();
+                let pivotStartQuat = new THREE.Quaternion();
                 let objectSnapshots = [];
 
                 rotationControls.addEventListener('mouseDown', function () {
                     window.wasJustDraggingGizmo = false;
                     if (!window.rotateMode || !window.selectedObjects || window.selectedObjects.length === 0) return;
                     pivotStartPos.copy(pivotObject.position);
-                    pivotObject.quaternion.set(0, 0, 0, 1);
+                    pivotStartQuat.copy(pivotObject.quaternion);
 
                     objectSnapshots = window.selectedObjects.map(obj => {
                         const mesh = objectMeshes.get(obj.UniqueName);
@@ -356,16 +480,16 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
                 rotationControls.addEventListener('objectChange', function () {
                     if (!window.rotateMode || !objectSnapshots || objectSnapshots.length === 0) return;
-                    const Q_pivot = pivotObject.quaternion;
+                    const Q_delta = pivotObject.quaternion.clone().multiply(pivotStartQuat.clone().invert());
 
                     objectSnapshots.forEach(snap => {
                         if (!snap.mesh || !snap.obj) return;
 
-                        const newRelPos = snap.startRelPos.clone().applyQuaternion(Q_pivot);
+                        const newRelPos = snap.startRelPos.clone().applyQuaternion(Q_delta);
                         const newMeshPos = pivotStartPos.clone().add(newRelPos);
                         snap.mesh.position.copy(newMeshPos);
 
-                        const newMeshQuat = Q_pivot.clone().multiply(snap.startQuatThree);
+                        const newMeshQuat = Q_delta.clone().multiply(snap.startQuatThree);
                         snap.mesh.quaternion.copy(newMeshQuat);
 
                         snap.obj.globalPosition.x = -newMeshPos.x;
@@ -406,7 +530,7 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 // Setup TransformControls for translation/move tool
                 translationControls = new TransformControlsClass(camera, renderer.domElement);
                 translationControls.setMode('translate');
-                translationControls.setSpace('world');
+                translationControls.setSpace('local');
                 translationControls.setSize(1.2);
                 scene.add(translationControls);
 
@@ -694,64 +818,196 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             renderer.render(scene, camera);
         }
 
-        // Create mesh for object
-        function createObjectMesh(obj) {
-            const typeDef = OBJECT_TYPES[obj.type] || OBJECT_TYPES['default'];
-            let geometry;
-
-            if (typeDef.shape === 'box') {
-                geometry = new THREE.BoxGeometry(typeDef.x, typeDef.y, typeDef.z);
-            } else if (typeDef.shape === 'cylinder') {
-                // For cylinder: x and z are diameter (radius = diameter/2), y is height
-                const radius = Math.max(typeDef.x, typeDef.z) / 2;
-                geometry = new THREE.CylinderGeometry(radius, radius, typeDef.y, 32);
+        // Helper function to build buffer geometry for various shape primitives
+        function createPartGeometry(partDef, defaultDims) {
+            const defaults = defaultDims || { x: 10, y: 10, z: 10 };
+            
+            // Extract dimensions (size array [sx, sy, sz] or explicit x, y, z)
+            let sx, sy, sz;
+            if (Array.isArray(partDef.size)) {
+                sx = partDef.size[0];
+                sy = partDef.size[1];
+                sz = partDef.size[2];
             } else {
-                // Default sphere
-                const radius = Math.max(typeDef.x, typeDef.y, typeDef.z) / 2;
-                geometry = new THREE.SphereGeometry(radius, 16, 16);
+                sx = partDef.x !== undefined ? partDef.x : defaults.x;
+                sy = partDef.y !== undefined ? partDef.y : defaults.y;
+                sz = partDef.z !== undefined ? partDef.z : defaults.z;
             }
 
-            const material = new THREE.MeshPhongMaterial({
-                color: typeDef.color,
-                transparent: true,
-                opacity: 0.8,
-                emissive: typeDef.color,
-                emissiveIntensity: 0.2
-            });
+            const shape = partDef.shape || 'box';
+            let geometry;
 
-            const mesh = new THREE.Mesh(geometry, material);
+            if (shape === 'box') {
+                geometry = new THREE.BoxGeometry(sx, sy, sz);
+            } else if (shape === 'cylinder') {
+                const radiusTop = partDef.radiusTop !== undefined ? partDef.radiusTop : (partDef.radius !== undefined ? partDef.radius : Math.max(sx, sz) / 2);
+                const radiusBottom = partDef.radiusBottom !== undefined ? partDef.radiusBottom : (partDef.radius !== undefined ? partDef.radius : Math.max(sx, sz) / 2);
+                geometry = new THREE.CylinderGeometry(radiusTop, radiusBottom, sy, partDef.segments || 32);
+            } else if (shape === 'cone') {
+                const radius = partDef.radius !== undefined ? partDef.radius : Math.max(sx, sz) / 2;
+                geometry = new THREE.CylinderGeometry(0, radius, sy, partDef.segments || 32);
+            } else if (shape === 'sphere') {
+                const radius = partDef.radius !== undefined ? partDef.radius : Math.max(sx, sy, sz) / 2;
+                geometry = new THREE.SphereGeometry(radius, 16, 16);
+            } else if (shape === 'torus') {
+                const radius = partDef.radius !== undefined ? partDef.radius : Math.max(sx, sz) / 2;
+                const tubeRadius = partDef.tubeRadius || partDef.thickness || radius * 0.2;
+                geometry = new THREE.TorusGeometry(radius, tubeRadius, 16, 32);
+            } else if (shape === 'tube') {
+                const outerR = partDef.radius !== undefined ? partDef.radius : Math.max(sx, sz) / 2;
+                const thickness = partDef.thickness !== undefined ? partDef.thickness : (partDef.innerRadius !== undefined ? outerR - partDef.innerRadius : outerR * 0.2);
+                const innerR = Math.max(0.1, outerR - thickness);
+                
+                const shape2D = new THREE.Shape();
+                shape2D.absarc(0, 0, outerR, 0, Math.PI * 2, false);
+                const holePath = new THREE.Path();
+                holePath.absarc(0, 0, innerR, 0, Math.PI * 2, true);
+                shape2D.holes.push(holePath);
+
+                const extrudeSettings = { steps: 1, depth: sy, bevelEnabled: false };
+                geometry = new THREE.ExtrudeGeometry(shape2D, extrudeSettings);
+                geometry.rotateX(-Math.PI / 2);
+                geometry.center();
+            } else if (shape === 'wedge' || shape === 'ramp') {
+                const shape2D = new THREE.Shape();
+                shape2D.moveTo(-sx / 2, -sy / 2);
+                shape2D.lineTo(sx / 2, -sy / 2);
+                shape2D.lineTo(-sx / 2, sy / 2);
+                shape2D.closePath();
+
+                const extrudeSettings = { steps: 1, depth: sz, bevelEnabled: false };
+                geometry = new THREE.ExtrudeGeometry(shape2D, extrudeSettings);
+                geometry.center();
+            } else if (shape === 'prism' || (shape === 'extrude' && partDef.sides)) {
+                const sides = partDef.sides || 3;
+                const radius = partDef.radius !== undefined ? partDef.radius : Math.max(sx, sz) / 2;
+                const shape2D = new THREE.Shape();
+                for (let i = 0; i < sides; i++) {
+                    const angle = (i / sides) * Math.PI * 2 - Math.PI / 2;
+                    const px = Math.cos(angle) * radius;
+                    const py = Math.sin(angle) * radius;
+                    if (i === 0) shape2D.moveTo(px, py);
+                    else shape2D.lineTo(px, py);
+                }
+                shape2D.closePath();
+
+                const extrudeSettings = { steps: 1, depth: sy, bevelEnabled: false };
+                geometry = new THREE.ExtrudeGeometry(shape2D, extrudeSettings);
+                geometry.rotateX(-Math.PI / 2);
+                geometry.center();
+            } else if (shape === 'extrude' && Array.isArray(partDef.profile) && partDef.profile.length > 0) {
+                const shape2D = new THREE.Shape();
+                partDef.profile.forEach((pt, idx) => {
+                    const px = pt[0] * sx;
+                    const py = pt[1] * sy;
+                    if (idx === 0) shape2D.moveTo(px, py);
+                    else shape2D.lineTo(px, py);
+                });
+                shape2D.closePath();
+
+                const extrudeSettings = { steps: 1, depth: sz, bevelEnabled: false };
+                geometry = new THREE.ExtrudeGeometry(shape2D, extrudeSettings);
+                geometry.center();
+            } else {
+                // Default box
+                geometry = new THREE.BoxGeometry(sx, sy, sz);
+            }
+
+            return geometry;
+        }
+
+        // Create mesh or group for object
+        function createObjectMesh(obj) {
+            const typeDef = getObjectTypeDefinition(obj.type);
+            let rootMeshOrGroup;
+
+            if (typeDef.shape === 'compound' && Array.isArray(typeDef.parts) && typeDef.parts.length > 0) {
+                const group = new THREE.Group();
+                const parentColor = new THREE.Color(typeDef.color !== undefined ? typeDef.color : 0x808080);
+
+                typeDef.parts.forEach(part => {
+                    const partGeo = createPartGeometry(part, typeDef);
+                    const partColor = new THREE.Color(part.color !== undefined ? part.color : parentColor);
+                    const partMat = new THREE.MeshPhongMaterial({
+                        color: partColor,
+                        transparent: true,
+                        opacity: part.opacity !== undefined ? part.opacity : 0.85,
+                        emissive: partColor,
+                        emissiveIntensity: 0.2
+                    });
+                    const partMesh = new THREE.Mesh(partGeo, partMat);
+
+                    if (Array.isArray(part.offset)) {
+                        partMesh.position.set(part.offset[0], part.offset[1], part.offset[2]);
+                    }
+                    if (Array.isArray(part.rotation)) {
+                        partMesh.rotation.set(
+                            THREE.MathUtils.degToRad(part.rotation[0] || 0),
+                            THREE.MathUtils.degToRad(part.rotation[1] || 0),
+                            THREE.MathUtils.degToRad(part.rotation[2] || 0)
+                        );
+                    }
+
+                    const partEdges = new THREE.EdgesGeometry(partGeo);
+                    const partLineMat = new THREE.LineBasicMaterial({ color: 0x00d4ff, linewidth: 1.5 });
+                    const partWireframe = new THREE.LineSegments(partEdges, partLineMat);
+                    partMesh.add(partWireframe);
+
+                    group.add(partMesh);
+                });
+
+                // Add bounding box wireframe representing top-level authored AABB
+                const bboxGeo = new THREE.BoxGeometry(typeDef.x, typeDef.y, typeDef.z);
+                const bboxEdges = new THREE.EdgesGeometry(bboxGeo);
+                const bboxLineMat = new THREE.LineBasicMaterial({ color: 0xffaa00, linewidth: 1, transparent: true, opacity: 0.3 });
+                const bboxWireframe = new THREE.LineSegments(bboxEdges, bboxLineMat);
+                group.add(bboxWireframe);
+
+                rootMeshOrGroup = group;
+            } else {
+                const geometry = createPartGeometry(typeDef, typeDef);
+                const objColor = new THREE.Color(typeDef.color !== undefined ? typeDef.color : 0xff00ff);
+
+                const material = new THREE.MeshPhongMaterial({
+                    color: objColor,
+                    transparent: true,
+                    opacity: 0.8,
+                    emissive: objColor,
+                    emissiveIntensity: 0.2
+                });
+
+                const mesh = new THREE.Mesh(geometry, material);
+                const edges = new THREE.EdgesGeometry(geometry);
+                const lineMaterial = new THREE.LineBasicMaterial({
+                    color: 0x00d4ff,
+                    linewidth: 2
+                });
+                const wireframe = new THREE.LineSegments(edges, lineMaterial);
+                mesh.add(wireframe);
+
+                rootMeshOrGroup = mesh;
+            }
 
             // Position (negate X: positive X = East, negative X = West)
-            mesh.position.set(
+            rootMeshOrGroup.position.set(
                 -obj.globalPosition.x,
                 obj.globalPosition.y,
                 obj.globalPosition.z
             );
 
             // Rotation: Apply quaternion to mesh
-            // Unity uses left-handed Z-forward, Three.js uses right-handed Z-backward
-            // Negate both Y and Z components to convert handedness
             const quat = new THREE.Quaternion(
                 obj.rotation.x,
-                -obj.rotation.y,  // Negate Y (yaw axis conversion)
-                -obj.rotation.z,  // Negate Z (forward/backward axis conversion)
+                -obj.rotation.y,  // Negate Y
+                -obj.rotation.z,  // Negate Z
                 obj.rotation.w
             );
-            mesh.quaternion.copy(quat);
-
-            // Add edges for better visibility
-            const edges = new THREE.EdgesGeometry(geometry);
-            const lineMaterial = new THREE.LineBasicMaterial({
-                color: 0x00d4ff,
-                linewidth: 2
-            });
-            const wireframe = new THREE.LineSegments(edges, lineMaterial);
-            mesh.add(wireframe);
+            rootMeshOrGroup.quaternion.copy(quat);
 
             // Store reference to object data
-            mesh.userData.objectData = obj;
+            rootMeshOrGroup.userData.objectData = obj;
 
-            return mesh;
+            return rootMeshOrGroup;
         }
 
         // Fetch and populate missions list
@@ -932,7 +1188,8 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
                 missionData = await response.json();
-                sceneryObjects = missionData.scenery || [];
+                sceneryObjects = getAllMissionObjects(missionData);
+                window.sceneryObjects = sceneryObjects;
 
                 // Update header info
                 const missionPath = missionData.path || 'Unknown';
@@ -1108,13 +1365,16 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
             // Highlight in 3D
             objectMeshes.forEach((mesh, name) => {
-                if (selectedNames.has(name)) {
-                    mesh.material.emissiveIntensity = 0.8;
-                    mesh.material.opacity = 1.0;
-                } else {
-                    mesh.material.emissiveIntensity = 0.2;
-                    mesh.material.opacity = 0.8;
-                }
+                const isSelected = selectedNames.has(name);
+                const intensity = isSelected ? 0.8 : 0.2;
+                const opacity = isSelected ? 1.0 : 0.85;
+
+                mesh.traverse(child => {
+                    if (child.isMesh && child.material) {
+                        child.material.emissiveIntensity = intensity;
+                        child.material.opacity = opacity;
+                    }
+                });
             });
 
             // Show properties panel
@@ -1495,10 +1755,17 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
                     if (window.pivotObject) {
                         window.pivotObject.position.set(-avgX, avgY, avgZ);
-                        window.pivotObject.quaternion.set(0, 0, 0, 1);
+                        const primaryObj = window.selectedObjects[0];
+                        const primaryMesh = objectMeshes.get(primaryObj ? primaryObj.UniqueName : '');
+                        if (primaryMesh) {
+                            window.pivotObject.quaternion.copy(primaryMesh.quaternion);
+                        } else {
+                            window.pivotObject.quaternion.set(0, 0, 0, 1);
+                        }
                     }
 
                     if (window.rotationControls) {
+                        window.rotationControls.setSpace('local');
                         window.rotationControls.attach(window.pivotObject);
                         window.rotationControls.visible = true;
                         window.rotationControls.enabled = true;
@@ -1534,10 +1801,17 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
                     if (window.pivotObject) {
                         window.pivotObject.position.set(-avgX, avgY, avgZ);
-                        window.pivotObject.quaternion.set(0, 0, 0, 1);
+                        const primaryObj = window.selectedObjects[0];
+                        const primaryMesh = objectMeshes.get(primaryObj ? primaryObj.UniqueName : '');
+                        if (primaryMesh) {
+                            window.pivotObject.quaternion.copy(primaryMesh.quaternion);
+                        } else {
+                            window.pivotObject.quaternion.set(0, 0, 0, 1);
+                        }
                     }
 
                     if (window.translationControls) {
+                        window.translationControls.setSpace('local');
                         window.translationControls.attach(window.pivotObject);
                         window.translationControls.visible = true;
                         window.translationControls.enabled = true;
@@ -2175,9 +2449,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
             console.log("[Save] Starting server-side save...");
 
-            // Sync data
-            missionData.scenery = sceneryObjects;
-            console.log("[Save] Synced missionData.scenery. Count:", missionData.scenery.length);
+            // Sync data back to categories on missionData
+            syncMissionDataCategories();
+            console.log("[Save] Synced missionData categories. Total objects count:", sceneryObjects.length);
 
             fetch('/save', {
                 method: 'POST',
@@ -2580,7 +2854,7 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 console.log(`[BatchExtend] Iteration ${i + 1}/${count}, source: ${currentObject.UniqueName}`);
 
                 // Get object dimensions
-                const objectType = OBJECT_TYPES[currentObject.type] || OBJECT_TYPES['default'];
+                const objectType = getObjectTypeDefinition(currentObject.type);
                 const dimensions = { x: objectType.x, y: objectType.y, z: objectType.z };
 
                 // Duplicate the object
@@ -2682,7 +2956,7 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
                 // Duplicate each object in the group
                 groupObjects.forEach(obj => {
-                    const objectType = OBJECT_TYPES[obj.type] || OBJECT_TYPES['default'];
+                    const objectType = getObjectTypeDefinition(obj.type);
                     const dimensions = { x: objectType.x, y: objectType.y, z: objectType.z };
 
                     // Calculate new position
@@ -2754,7 +3028,7 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
         // Export modified mission data (Fallback)
         function exportMissionData() {
-            missionData.scenery = sceneryObjects;
+            syncMissionDataCategories();
             const dataStr = JSON.stringify(missionData, null, 4);
             const dataBlob = new Blob([dataStr], { type: 'application/json' });
             const url = URL.createObjectURL(dataBlob);
@@ -2797,7 +3071,7 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
         window.openRenameGroupFromUI = openRenameGroupFromUI;
 
         // Initialize on load
-        window.addEventListener('load', () => {
+        window.addEventListener('load', async () => {
             // Inject Modal if not present
             if (!document.getElementById('modal-overlay')) {
                 document.body.insertAdjacentHTML('beforeend', modalHTML);
@@ -2806,7 +3080,8 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             // Initialize 3D Engine first
             initThreeJS();
 
-            // Load and populate data
+            // Load object types from server first so all scenery objects render with authored definitions
+            await fetchObjectTypes();
             fetchMissions();
             loadMissionData();
 
@@ -3116,7 +3391,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             if (item.type === 'base') {
                 const tempObj = { type: item.data, globalPosition: {x:0,y:0,z:0}, rotation: {x:0,y:0,z:0,w:1} };
                 const mesh = createObjectMesh(tempObj);
-                mesh.material = material;
+                mesh.traverse(child => {
+                    if (child.isMesh) child.material = material;
+                });
                 const wireframe = mesh.children.find(c => c.type === 'LineSegments');
                 if (wireframe) mesh.remove(wireframe);
                 window.ghostGroup.add(mesh);
@@ -3141,7 +3418,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                     tempObj.globalPosition.z -= cz;
 
                     const mesh = createObjectMesh(tempObj);
-                    mesh.material = material;
+                    mesh.traverse(child => {
+                        if (child.isMesh) child.material = material;
+                    });
                     const wireframe = mesh.children.find(c => c.type === 'LineSegments');
                     if (wireframe) mesh.remove(wireframe);
                     window.ghostGroup.add(mesh);
@@ -3195,9 +3474,11 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             const createdObjects = [];
             
             if (item.type === 'base') {
+                const typeDef = getObjectTypeDefinition(item.data);
                 const newObj = {
                     UniqueName: (window.generateUniqueGroupName ? window.generateUniqueGroupName(window.sceneryObjects, item.data) : item.data + '_' + Date.now()),
                     type: item.data,
+                    _category: (typeDef && typeDef.category) ? typeDef.category.toLowerCase() : 'scenery',
                     globalPosition: { x: -targetPos.x, y: targetPos.y, z: targetPos.z },
                     rotation: { x: 0, y: 0, z: 0, w: 1 },
                     properties: {}
@@ -3284,11 +3565,11 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
         window.addEventListener('load', () => {
             if (window.appState) {
                 window.appState.addEventListener('state-restored', (e) => {
-                    if (e.detail && e.detail.mission && e.detail.mission.scenery) {
+                    if (e.detail && e.detail.mission) {
                         if (!scene || !objectMeshes) return; // 3D viewer not fully initialized yet
                         
                         console.log("[3D Viewer] Restoring state from Undo/Redo...");
-                        sceneryObjects = e.detail.mission.scenery;
+                        sceneryObjects = getAllMissionObjects(e.detail.mission);
                         window.sceneryObjects = sceneryObjects;
                         
                         // Remove all existing meshes

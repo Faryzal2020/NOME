@@ -1,0 +1,23 @@
+{
+  "Platform_flat": {
+    "x": 50,
+    "z": 50,
+    "y": 2,
+    "shape": "box",
+    "color": "#808080"
+  },
+  "Cylinder2": {
+    "x": 25,
+    "z": 25,
+    "y": 50,
+    "shape": "cylinder",
+    "color": "#00ff88"
+  },
+  "Platform_large": {
+    "x": 200,
+    "z": 200,
+    "y": 20,
+    "shape": "box",
+    "color": "#6c8f6e"
+  }
+}

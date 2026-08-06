@@ -270,8 +270,9 @@ button:disabled {
     flex-direction: column;
 }
 
-/* Right Panel (Elevated Layer: z-index 30, casting shadow leftward) */
-#right-panel {
+/* Right Panel & Generator Panel (Elevated Layer: z-index 30, casting shadow leftward) */
+#right-panel,
+#generator-panel {
     z-index: 30;
     position: relative;
     width: 340px;

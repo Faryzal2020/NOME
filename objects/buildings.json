@@ -1,0 +1,30 @@
+{
+  "factory_tall": {
+    "category": "buildings",
+    "x": 105,
+    "z": 55,
+    "y": 65,
+    "shape": "compound",
+    "color": "#d4d4d8",
+    "parts": [
+      {
+        "shape": "box",
+        "size": [60, 55, 45],
+        "offset": [-12.5, -5, 0],
+        "color": "#e2e8f0"
+      },
+      {
+        "shape": "box",
+        "size": [35, 12, 55],
+        "offset": [35, -26.5, 0],
+        "color": "#cbd5e1"
+      },
+      {
+        "shape": "box",
+        "size": [15, 65, 35],
+        "offset": [-45, 0, 0],
+        "color": "#94a3b8"
+      }
+    ]
+  }
+}

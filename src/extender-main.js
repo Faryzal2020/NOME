@@ -115,7 +115,7 @@ function updateDirectionalArrows() {
     }
 
     // Get object type dimensions
-    const objectType = (window.OBJECT_TYPES && window.OBJECT_TYPES[window.selectedObject.type]) || (window.OBJECT_TYPES && window.OBJECT_TYPES['default']) || { x: 10, y: 10, z: 10 };
+    const objectType = (typeof window.getObjectTypeDefinition === 'function') ? window.getObjectTypeDefinition(window.selectedObject.type) : ((window.OBJECT_TYPES && window.OBJECT_TYPES[window.selectedObject.type]) || { x: 10, y: 10, z: 10 });
 
     // Create and add arrows
     if (typeof window.createDirectionalArrows === 'function') {
@@ -161,7 +161,7 @@ function handleGroupExtenderArrowClick(clickedArrow) {
 
     // Duplicate each object in the group
     groupObjects.forEach(obj => {
-        const objectType = (window.OBJECT_TYPES && window.OBJECT_TYPES[obj.type]) || (window.OBJECT_TYPES && window.OBJECT_TYPES['default']);
+        const objectType = (typeof window.getObjectTypeDefinition === 'function') ? window.getObjectTypeDefinition(obj.type) : ((window.OBJECT_TYPES && window.OBJECT_TYPES[obj.type]) || { x: 10, y: 10, z: 10 });
         const dimensions = { x: objectType.x, y: objectType.y, z: objectType.z };
 
         // Calculate new position
@@ -237,7 +237,7 @@ function handleExtenderArrowClick(clickedArrow) {
     const direction = clickedArrow.userData.direction; // e.g., "+X", "-Y"
 
     // Get object dimensions
-    const objectType = (window.OBJECT_TYPES && window.OBJECT_TYPES[window.selectedObject.type]) || (window.OBJECT_TYPES && window.OBJECT_TYPES['default']);
+    const objectType = (typeof window.getObjectTypeDefinition === 'function') ? window.getObjectTypeDefinition(window.selectedObject.type) : ((window.OBJECT_TYPES && window.OBJECT_TYPES[window.selectedObject.type]) || { x: 10, y: 10, z: 10 });
     const dimensions = { x: objectType.x, y: objectType.y, z: objectType.z };
 
     // Duplicate the object

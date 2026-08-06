@@ -20,6 +20,7 @@ let MISSION_FILE_PATH = '';
 app.use(express.json({ limit: '50mb' }));
 app.use(express.static('public'));
 app.use(express.static(path.join(__dirname, 'dist')));
+app.use('/objects', express.static(path.join(__dirname, 'objects')));
 app.use(express.static(__dirname));
 
 /**
@@ -807,6 +808,43 @@ app.post('/api/prefab/save', async (req, res) => {
         });
     } catch (err) {
         console.error('[Prefab] Save error:', err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// ==================== Object Types Operations ====================
+
+/**
+ * GET /api/object-types - Aggregate and return all object type definitions from objects/ folder
+ */
+app.get('/api/object-types', async (req, res) => {
+    try {
+        const objectsDir = path.join(__dirname, 'objects');
+        let aggregatedTypes = {};
+
+        try {
+            await fs.access(objectsDir);
+            const files = await fs.readdir(objectsDir);
+
+            for (const file of files) {
+                if (file.endsWith('.json')) {
+                    const filePath = path.join(objectsDir, file);
+                    try {
+                        const fileData = await fs.readFile(filePath, 'utf8');
+                        const parsed = JSON.parse(fileData);
+                        Object.assign(aggregatedTypes, parsed);
+                    } catch (err) {
+                        console.error(`[ObjectTypes] Error parsing ${file}:`, err);
+                    }
+                }
+            }
+        } catch (dirErr) {
+            console.warn('[ObjectTypes] objects directory not accessible:', dirErr.message);
+        }
+
+        res.json(aggregatedTypes);
+    } catch (err) {
+        console.error('[ObjectTypes] Failed to aggregate object types:', err);
         res.status(500).json({ error: err.message });
     }
 });
