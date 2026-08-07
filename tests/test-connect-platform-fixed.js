@@ -98,10 +98,10 @@ console.log('Base Platform:');
 console.log(`  Euler: pitch=10°, yaw=45°, roll=5°\n`);
 
 const directions = [
-    { dir: '+z', name: 'North (+Z)', expectedAngle: 'pitch', expectedValue: 30 },
+    { dir: '+z', name: 'North (+Z)', expectedAngle: 'pitch', expectedValue: 350 },
     { dir: '-z', name: 'South (-Z)', expectedAngle: 'pitch', expectedValue: 30 },
     { dir: '+x', name: 'East (+X)', expectedAngle: 'roll', expectedValue: 25 },
-    { dir: '-x', name: 'West (-X)', expectedAngle: 'roll', expectedValue: 25 }
+    { dir: '-x', name: 'West (-X)', expectedAngle: 'roll', expectedValue: 345 }
 ];
 
 directions.forEach(test => {

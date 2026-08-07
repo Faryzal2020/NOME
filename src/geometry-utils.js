@@ -533,17 +533,44 @@ function connectPlatformToEdge(platformA, options = {}) {
     // Calculate Platform B's rotation FIRST (before position)
     // - Same yaw always (platforms stay parallel in horizontal plane)
     // - For Z-axis edges: modify pitch (rotation around X-axis)
+    //   - North (+z): pitch = pitchA - angleOffset (positive angleOffset tilts outer +z edge UP)
+    //   - South (-z): pitch = pitchA + angleOffset (positive angleOffset tilts outer -z edge UP)
     // - For X-axis edges: modify roll (rotation around Z-axis)
+    //   - East (+x): roll = rollA + angleOffset (positive angleOffset tilts outer +x edge UP)
+    //   - West (-x): roll = rollA - angleOffset (positive angleOffset tilts outer -x edge UP)
+    let newPitch = eulerA.pitch;
+    let newYaw = eulerA.yaw;
+    let newRoll = eulerA.roll;
+
+    switch (edgeDirection) {
+        case 'north':
+        case '+z':
+            newPitch = normalizeAngle(eulerA.pitch - angleOffset);
+            break;
+        case 'south':
+        case '-z':
+            newPitch = normalizeAngle(eulerA.pitch + angleOffset);
+            break;
+        case 'east':
+        case '+x':
+            newRoll = normalizeAngle(eulerA.roll + angleOffset);
+            break;
+        case 'west':
+        case '-x':
+            newRoll = normalizeAngle(eulerA.roll - angleOffset);
+            break;
+    }
+
     const eulerB = {
-        pitch: isZAxisEdge ? normalizeAngle(eulerA.pitch + angleOffset) : eulerA.pitch,
-        yaw: eulerA.yaw,
-        roll: isZAxisEdge ? eulerA.roll : normalizeAngle(eulerA.roll + angleOffset)
+        pitch: newPitch,
+        yaw: newYaw,
+        roll: newRoll
     };
 
     if (isZAxisEdge) {
-        console.log(`[connectPlatformToEdge] Platform B Euler: pitch=${eulerB.pitch.toFixed(2)}° (A + ${angleOffset}°), yaw=${eulerB.yaw.toFixed(2)}° (same), roll=${eulerB.roll.toFixed(2)}° (same)`);
+        console.log(`[connectPlatformToEdge] Platform B Euler: pitch=${eulerB.pitch.toFixed(2)}°, yaw=${eulerB.yaw.toFixed(2)}° (same), roll=${eulerB.roll.toFixed(2)}° (same)`);
     } else {
-        console.log(`[connectPlatformToEdge] Platform B Euler: pitch=${eulerB.pitch.toFixed(2)}° (same), yaw=${eulerB.yaw.toFixed(2)}° (same), roll=${eulerB.roll.toFixed(2)}° (A + ${angleOffset}°)`);
+        console.log(`[connectPlatformToEdge] Platform B Euler: pitch=${eulerB.pitch.toFixed(2)}° (same), yaw=${eulerB.yaw.toFixed(2)}° (same), roll=${eulerB.roll.toFixed(2)}°`);
     }
 
     // Convert Euler to quaternion

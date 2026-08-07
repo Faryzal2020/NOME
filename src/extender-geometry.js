@@ -67,9 +67,12 @@ function createDirectionalArrows(object, objectType) {
     );
 
     // Define 6 directions in local space
+    // Note: Three.js X is negated relative to game space (-gameX = threeX).
+    // So Game +X (RIGHT/East) corresponds to Three.js -X (-1, 0, 0)
+    // and Game -X (LEFT/West) corresponds to Three.js +X (1, 0, 0).
     const directions = [
-        { dir: new THREE.Vector3(1, 0, 0), axis: 'x', sign: 1, color: 0xff0000, label: 'RIGHT' },   // +X (red)
-        { dir: new THREE.Vector3(-1, 0, 0), axis: 'x', sign: -1, color: 0xff0000, label: 'LEFT' },  // -X (red)
+        { dir: new THREE.Vector3(-1, 0, 0), axis: 'x', sign: 1, color: 0xff0000, label: 'RIGHT' },  // +X (red, game +X = Three.js -X)
+        { dir: new THREE.Vector3(1, 0, 0), axis: 'x', sign: -1, color: 0xff0000, label: 'LEFT' },   // -X (red, game -X = Three.js +X)
         { dir: new THREE.Vector3(0, 1, 0), axis: 'y', sign: 1, color: 0x00ff00, label: 'UP' },      // +Y (green)
         { dir: new THREE.Vector3(0, -1, 0), axis: 'y', sign: -1, color: 0x00ff00, label: 'DOWN' },  // -Y (green)
         { dir: new THREE.Vector3(0, 0, 1), axis: 'z', sign: 1, color: 0x0000ff, label: 'FRONT' },   // +Z (blue)
