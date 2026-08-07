@@ -884,6 +884,9 @@ function saveGroupRename() {
         if (window.selectedObject && typeof window.selectObject === 'function') {
             window.selectObject(window.selectedObject);
         }
+        if (typeof window.takeSnapshot === 'function') {
+            window.takeSnapshot(`[3D] Renamed group "g-${context.currentGroupName}" to "g-${newGroupName}" (${renamedCount} objects)`);
+        }
         if (typeof window.markDirty === 'function') window.markDirty();
     } else {
         const newGroupPrefix = `g-${newGroupName}_`;
@@ -942,6 +945,9 @@ function saveGroupRename() {
         }
         if (typeof window.showMultiProperties === 'function' && window.selectedObjects) {
             window.showMultiProperties(window.selectedObjects);
+        }
+        if (typeof window.takeSnapshot === 'function') {
+            window.takeSnapshot(`[3D] Renamed group of ${renamedCount} object(s) to g-${newGroupName}`);
         }
         if (typeof window.markDirty === 'function') window.markDirty();
     }
@@ -1068,6 +1074,8 @@ function showNotification(message, type = 'info') {
             transition: all 0.3s;
             opacity: 0;
             transform: translateY(-20px);
+            pointer-events: none;
+            display: none;
         `;
         document.body.appendChild(notification);
     }
@@ -1080,18 +1088,29 @@ function showNotification(message, type = 'info') {
         notification.style.background = 'linear-gradient(135deg, #ff5555 0%, #c83232 100%)';
         notification.style.color = '#fff';
         notification.style.border = '2px solid #ff5555';
+    } else {
+        notification.style.background = 'linear-gradient(135deg, #0f3460 0%, #16213e 100%)';
+        notification.style.color = '#00d4ff';
+        notification.style.border = '2px solid #00d4ff';
     }
 
     notification.textContent = message;
+    notification.style.display = 'block';
 
     setTimeout(() => {
         notification.style.opacity = '1';
         notification.style.transform = 'translateY(0)';
     }, 10);
 
-    setTimeout(() => {
+    if (notification._hideTimeout) clearTimeout(notification._hideTimeout);
+    notification._hideTimeout = setTimeout(() => {
         notification.style.opacity = '0';
         notification.style.transform = 'translateY(-20px)';
+        setTimeout(() => {
+            if (notification.style.opacity === '0') {
+                notification.style.display = 'none';
+            }
+        }, 300);
     }, 3000);
 }
 window.showNotification = showNotification;

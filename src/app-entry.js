@@ -14,6 +14,7 @@ import '../public/js/app.js';
 import '../public/js/validator.js';
 
 // 3D Scenery Viewer Dependencies & Modules
+import './entity-name-service.js';
 import './extender-utils.js';
 import './extender-geometry.js';
 import './extender-crud.js';

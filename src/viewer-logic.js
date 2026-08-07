@@ -1128,6 +1128,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 window.hasUnsavedChanges = true;
                 updateMissionTitleUI();
             }
+            if (typeof window.updateSaveButtonState === 'function') {
+                window.updateSaveButtonState();
+            }
             showExportHintIfNeeded();
         }
         window.markDirty = markDirty;
@@ -1135,6 +1138,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
         function clearDirty() {
             window.hasUnsavedChanges = false;
             updateMissionTitleUI();
+            if (typeof window.updateSaveButtonState === 'function') {
+                window.updateSaveButtonState();
+            }
             hideExportHint();
         }
         window.clearDirty = clearDirty;
@@ -2235,12 +2241,20 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             if (!Array.isArray(selectedObject.waypoints)) selectedObject.waypoints = [];
             selectedObject.waypoints.push({ x: 0, y: 0, z: 0, speed: 0 });
             showProperties(selectedObject);
+            if (typeof markDirty === 'function') markDirty();
+            if (typeof window.takeSnapshot === 'function') {
+                window.takeSnapshot(`[3D] Added Waypoint to ${selectedObject.UniqueName}`);
+            }
         };
 
         window.removeWaypointFromSelected = function(idx) {
             if (!selectedObject || !Array.isArray(selectedObject.waypoints)) return;
             selectedObject.waypoints.splice(idx, 1);
             showProperties(selectedObject);
+            if (typeof markDirty === 'function') markDirty();
+            if (typeof window.takeSnapshot === 'function') {
+                window.takeSnapshot(`[3D] Removed Waypoint from ${selectedObject.UniqueName}`);
+            }
         };
 
         // Show properties panel
@@ -3013,6 +3027,13 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         Each operation will start from the previously generated object (chained)
                     </small>
                 </div>
+
+                <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                    <input type="checkbox" id="extend-create-new-group" style="width: 18px; height: 18px; cursor: pointer;">
+                    <label for="extend-create-new-group" style="color: #00d4ff; cursor: pointer; font-size: 14px; margin: 0;">
+                        Create new group for extended objects
+                    </label>
+                </div>
                 
                 <div style="display: flex; justify-content: flex-end; gap: 10px;">
                     <button onclick="closeExtendModal(false)" style="padding: 8px 20px; background: #666; border: none; color: white; cursor: pointer; border-radius: 4px;">Cancel</button>
@@ -3044,13 +3065,20 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                     </select>
                 </div>
                 
-                <div style="margin-bottom: 20px;">
+                <div style="margin-bottom: 15px;">
                     <label style="display: block; margin-bottom: 5px; color: #00d4ff;">Number of Repetitions:</label>
                     <input type="number" id="batch-extend-count" value="10" min="1" max="1000" step="1" 
                            style="width: 100%; padding: 8px; background: #1a1a1a; border: 1px solid #444; color: white; border-radius: 4px;">
                     <small style="color: #888; display: block; margin-top: 5px;">
                         Each operation will start from the previously generated object (chained)
                     </small>
+                </div>
+
+                <div style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                    <input type="checkbox" id="batch-extend-create-new-group" style="width: 18px; height: 18px; cursor: pointer;">
+                    <label for="batch-extend-create-new-group" style="color: #00d4ff; cursor: pointer; font-size: 14px; margin: 0;">
+                        Create new group for extended objects
+                    </label>
                 </div>
                 
                 <div style="display: flex; justify-content: flex-end; gap: 10px;">
@@ -3132,6 +3160,12 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             if (isNaN(repeatCount) || repeatCount < 0) repeatCount = 0;
             if (repeatCount > 1000) repeatCount = 1000;
 
+            const createNewGroup = document.getElementById('extend-create-new-group')?.checked || false;
+            // Reset checkbox for next opening
+            if (document.getElementById('extend-create-new-group')) {
+                document.getElementById('extend-create-new-group').checked = false;
+            }
+
             const connectFn = window.connectPlatformToEdge || (typeof connectPlatformToEdge === 'function' ? connectPlatformToEdge : null);
             if (!connectFn) {
                 console.error("[ExtendWithPitch] connectPlatformToEdge is not available");
@@ -3147,36 +3181,41 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
             // Handle Multi-Selection Mode
             if (isMultiExtendMode && Array.isArray(multiExtendSourceObjects) && multiExtendSourceObjects.length > 0) {
-                console.log(`[ExtendWithPitchMulti] Processing ${multiExtendSourceObjects.length} selected platforms with repeat=${repeatCount}...`);
+                console.log(`[ExtendWithPitchMulti] Processing ${multiExtendSourceObjects.length} selected platforms with repeat=${repeatCount}, createNewGroup=${createNewGroup}...`);
                 
                 const createdPlatforms = [];
                 const usedNames = new Set(sceneryObjects.map(obj => obj.UniqueName));
+                const multiDedicatedGroup = createNewGroup ? genGroupFn(sceneryObjects, 'PitchedGroup') : null;
 
                 multiExtendSourceObjects.forEach(sourceObj => {
                     if (!sourceObj || sourceObj.type !== 'Platform_flat') return;
 
-                    // Ensure source platform belongs to a group
-                    const parsed = parseFn ? parseFn(sourceObj.UniqueName) : { groupName: null, baseName: 'Platform_flat', number: null };
-                    let groupName = parsed.groupName;
+                    let groupName = multiDedicatedGroup;
 
                     if (!groupName) {
-                        groupName = genGroupFn ? genGroupFn(sceneryObjects, 'Group') : 'Group1';
-                        console.log(`[ExtendWithPitchMulti] Creating group for source ${sourceObj.UniqueName}: ${groupName}`);
+                        // Ensure source platform belongs to a group if not creating a dedicated multi group
+                        const parsed = parseFn ? parseFn(sourceObj.UniqueName) : { groupName: null, baseName: 'Platform_flat', number: null };
+                        groupName = parsed.groupName;
 
-                        const utils = {
-                            parseGroupName: parseFn,
-                            generateDuplicateName: window.generateDuplicateName || null
-                        };
-                        const updatedOriginal = addGroupFn ? addGroupFn(sourceObj, groupName, sceneryObjects, utils) : null;
-                        if (updatedOriginal) {
-                            const mesh = objectMeshes.get(sourceObj.UniqueName);
-                            if (mesh) {
-                                objectMeshes.delete(sourceObj.UniqueName);
-                                objectMeshes.set(updatedOriginal.UniqueName, mesh);
-                                mesh.userData.objectData = updatedOriginal;
+                        if (!groupName) {
+                            groupName = genGroupFn ? genGroupFn(sceneryObjects, 'Group') : 'Group1';
+                            console.log(`[ExtendWithPitchMulti] Creating group for source ${sourceObj.UniqueName}: ${groupName}`);
+
+                            const utils = {
+                                parseGroupName: parseFn,
+                                generateDuplicateName: window.generateDuplicateName || null
+                            };
+                            const updatedOriginal = addGroupFn ? addGroupFn(sourceObj, groupName, sceneryObjects, utils) : null;
+                            if (updatedOriginal) {
+                                const mesh = objectMeshes.get(sourceObj.UniqueName);
+                                if (mesh) {
+                                    objectMeshes.delete(sourceObj.UniqueName);
+                                    objectMeshes.set(updatedOriginal.UniqueName, mesh);
+                                    mesh.userData.objectData = updatedOriginal;
+                                }
+                                usedNames.add(updatedOriginal.UniqueName);
+                                sourceObj = updatedOriginal;
                             }
-                            usedNames.add(updatedOriginal.UniqueName);
-                            sourceObj = updatedOriginal;
                         }
                     }
 
@@ -3242,9 +3281,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
             // Check if original platform is in a group
             const parsed = parseFn ? parseFn(selectedObject.UniqueName) : { groupName: null, baseName: 'Platform_flat', number: null };
-            let groupName = parsed.groupName;
+            let groupName = createNewGroup ? genGroupFn(sceneryObjects, 'PitchedGroup') : parsed.groupName;
 
-            // If not in a group, create one
+            // If not creating a new group and original platform is not in a group, create one for it
             if (!groupName) {
                 groupName = genGroupFn ? genGroupFn(sceneryObjects, 'Group') : 'Group1';
                 console.log(`[ExtendWithPitch] Creating new group: ${groupName}`);
@@ -3324,6 +3363,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                     alert(`Created ${createdPlatforms.length} platforms in group: ${groupName}`);
                 }
             }
+            
+            isMultiExtendMode = false;
+            multiExtendSourceObjects = [];
         }
 
         // Expose extend handlers
@@ -3392,6 +3434,12 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
             const direction = document.getElementById('batch-extend-direction').value;
             const count = parseInt(document.getElementById('batch-extend-count').value);
+            const createNewGroup = document.getElementById('batch-extend-create-new-group')?.checked || false;
+
+            // Reset checkbox for next opening
+            if (document.getElementById('batch-extend-create-new-group')) {
+                document.getElementById('batch-extend-create-new-group').checked = false;
+            }
 
             if (isNaN(count) || count < 1) {
                 alert("Please enter a valid number of repetitions (min: 1)");
@@ -3403,12 +3451,12 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 return;
             }
 
-            console.log(`[BatchExtend] Executing ${batchExtendMode} mode: ${count}x in direction ${direction}`);
+            console.log(`[BatchExtend] Executing ${batchExtendMode} mode: ${count}x in direction ${direction}, createNewGroup=${createNewGroup}`);
 
             if (batchExtendMode === 'group') {
-                executeBatchGroupExtend(direction, count);
+                executeBatchGroupExtend(direction, count, createNewGroup);
             } else {
-                executeBatchExtend(direction, count);
+                executeBatchExtend(direction, count, createNewGroup);
             }
         }
 
@@ -3416,8 +3464,8 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
          * Execute batch extend for single object
          * Each iteration uses the previously created object as source
          */
-        function executeBatchExtend(direction, count) {
-            console.log(`[BatchExtend] Starting batch extend: ${count} times in ${direction}`);
+        function executeBatchExtend(direction, count, createNewGroup = false) {
+            console.log(`[BatchExtend] Starting batch extend: ${count} times in ${direction}, createNewGroup=${createNewGroup}`);
 
             let currentObject = selectedObject;
             const createdObjects = [];
@@ -3443,16 +3491,13 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
                 // Update source object if it was renamed (only on first iteration, or if needed)
                 if (result.updatedSourceObject) {
-                    // Find existing mesh using the OLD UniqueName
                     const sourceMesh = objectMeshes.get(currentObject.UniqueName);
 
-                    // Update the array
                     const sourceIndex = sceneryObjects.findIndex(obj => obj.UniqueName === currentObject.UniqueName);
                     if (sourceIndex !== -1) {
                         sceneryObjects[sourceIndex] = result.updatedSourceObject;
                     }
 
-                    // Update the mesh and map
                     if (sourceMesh) {
                         sourceMesh.userData.objectData = result.updatedSourceObject;
                         objectMeshes.delete(currentObject.UniqueName);
@@ -3478,6 +3523,38 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 currentObject = result.newObject;
             }
 
+            // If createNewGroup option is checked, assign all created batch objects to a single new group
+            if (createNewGroup && createdObjects.length > 0) {
+                const genGroupFn = window.generateUniqueGroupName || (typeof generateUniqueGroupName === 'function' ? generateUniqueGroupName : null);
+                const newBatchGroupName = genGroupFn ? genGroupFn(sceneryObjects, 'BatchGroup') : 'BatchGroup1';
+                
+                if (window.EntityNameService && typeof window.EntityNameService.assignObjectsToGroup === 'function') {
+                    window.EntityNameService.assignObjectsToGroup(createdObjects, newBatchGroupName, sceneryObjects, objectMeshes);
+                } else {
+                    const parsedSource = (window.parseGroupName || parseGroupName)(selectedObject.UniqueName);
+                    const baseName = parsedSource.baseName || 'Object';
+                    const usedNames = new Set(sceneryObjects.map(o => o.UniqueName));
+                    createdObjects.forEach((obj, idx) => {
+                        let counter = idx + 1;
+                        let candidate = `g-${newBatchGroupName}_${baseName}_${counter}`;
+                        while (usedNames.has(candidate)) {
+                            counter++;
+                            candidate = `g-${newBatchGroupName}_${baseName}_${counter}`;
+                        }
+                        usedNames.add(candidate);
+                        const oldName = obj.UniqueName;
+                        obj.UniqueName = candidate;
+                        if (objectMeshes && objectMeshes.has(oldName)) {
+                            const mesh = objectMeshes.get(oldName);
+                            objectMeshes.delete(oldName);
+                            objectMeshes.set(candidate, mesh);
+                            if (mesh.userData && mesh.userData.objectData) mesh.userData.objectData.UniqueName = candidate;
+                        }
+                    });
+                }
+                console.log(`[BatchExtend] Assigned ${createdObjects.length} batch-extended objects to new group "${newBatchGroupName}"`);
+            }
+
             // Update the object list UI
             populateObjectList(sceneryObjects);
 
@@ -3485,6 +3562,10 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             selectObject(currentObject);
 
             console.log(`[BatchExtend] Created ${createdObjects.length} objects`);
+            if (typeof markDirty === 'function') markDirty();
+            if (typeof window.takeSnapshot === 'function') {
+                window.takeSnapshot(`[3D] Batch Extended ${createdObjects.length} object(s) (${direction})`);
+            }
             alert(`Successfully created ${createdObjects.length} objects in direction ${direction}`);
         }
 
@@ -3590,6 +3671,10 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             selectObject(selectedObject);
 
             console.log(`[BatchGroupExtend] Total objects created: ${totalObjectsCreated}`);
+            if (typeof markDirty === 'function') markDirty();
+            if (typeof window.takeSnapshot === 'function') {
+                window.takeSnapshot(`[3D] Batch Group Extended "${parsed.groupName}" (${count}x ${direction})`);
+            }
             alert(`Successfully created ${totalObjectsCreated} objects across ${count} group duplications in direction ${direction}`);
         }
 

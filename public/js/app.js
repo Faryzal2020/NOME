@@ -21,7 +21,8 @@ const unsavedEntityNames = new Set();
 function updateSaveButtonState() {
     const btnSave = document.getElementById('btn-save');
     if (!btnSave) return;
-    if (unsavedEntityNames.size > 0) {
+    const is3DDirty = typeof window.hasUnsavedChanges !== 'undefined' && window.hasUnsavedChanges;
+    if (unsavedEntityNames.size > 0 || is3DDirty) {
         btnSave.innerHTML = '💾 Save <span class="inline-block w-2 h-2 rounded-full bg-amber-400 ml-1 animate-pulse" title="Unsaved changes"></span>';
         btnSave.classList.add('border-amber-400/80');
     } else {
@@ -29,6 +30,7 @@ function updateSaveButtonState() {
         btnSave.classList.remove('border-amber-400/80');
     }
 }
+window.updateSaveButtonState = updateSaveButtonState;
 
 // ==================== Unified History System ====================
 window.takeSnapshot = (description) => {

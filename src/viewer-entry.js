@@ -4,6 +4,7 @@ import './style.css';
 
 // Import local scripts in correct order (utilities first, then logic, then modals/main)
 import './geometry-utils.js';
+import './entity-name-service.js';
 import './extender-utils.js';
 import './extender-geometry.js';
 import './extender-crud.js';
