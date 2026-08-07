@@ -2974,12 +2974,21 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                     </small>
                 </div>
                 
-                <div style="margin-bottom: 20px;">
+                <div style="margin-bottom: 15px;">
                     <label style="display: block; margin-bottom: 5px; color: #00d4ff;">Angle Offset (degrees):</label>
                     <input type="number" id="extend-angle-offset" value="20" step="0.1" 
                            style="width: 100%; padding: 8px; background: #1a1a1a; border: 1px solid #444; color: white; border-radius: 4px;">
                     <small style="color: #888; display: block; margin-top: 5px;">
                         Positive = up/right, Negative = down/left
+                    </small>
+                </div>
+                
+                <div style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 5px; color: #00d4ff;">Repeat for:</label>
+                    <input type="number" id="extend-repeat-count" value="0" min="0" max="1000" step="1" 
+                           style="width: 100%; padding: 8px; background: #1a1a1a; border: 1px solid #444; color: white; border-radius: 4px;">
+                    <small style="color: #888; display: block; margin-top: 5px;">
+                        Each operation will start from the previously generated object (chained)
                     </small>
                 </div>
                 
@@ -3097,6 +3106,9 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
             const edgeDirection = document.getElementById('extend-edge-direction').value;
             const angleOffset = parseFloat(document.getElementById('extend-angle-offset').value) || 0;
+            let repeatCount = parseInt(document.getElementById('extend-repeat-count')?.value) || 0;
+            if (isNaN(repeatCount) || repeatCount < 0) repeatCount = 0;
+            if (repeatCount > 1000) repeatCount = 1000;
 
             const connectFn = window.connectPlatformToEdge || (typeof connectPlatformToEdge === 'function' ? connectPlatformToEdge : null);
             if (!connectFn) {
@@ -3113,7 +3125,7 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
             // Handle Multi-Selection Mode
             if (isMultiExtendMode && Array.isArray(multiExtendSourceObjects) && multiExtendSourceObjects.length > 0) {
-                console.log(`[ExtendWithPitchMulti] Processing ${multiExtendSourceObjects.length} selected platforms...`);
+                console.log(`[ExtendWithPitchMulti] Processing ${multiExtendSourceObjects.length} selected platforms with repeat=${repeatCount}...`);
                 
                 const createdPlatforms = [];
                 const usedNames = new Set(sceneryObjects.map(obj => obj.UniqueName));
@@ -3146,14 +3158,21 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         }
                     }
 
-                    // Create new platform attached to sourceObj
-                    const newPlatform = connectFn(sourceObj, {
-                        edgeDirection: edgeDirection,
-                        angleOffset: angleOffset
-                    });
+                    // Chained extension loop for each source platform
+                    let currentSource = sourceObj;
+                    const totalSteps = 1 + repeatCount;
+                    for (let step = 0; step < totalSteps; step++) {
+                        const newPlatform = connectFn(currentSource, {
+                            edgeDirection: edgeDirection,
+                            angleOffset: angleOffset
+                        });
 
-                    if (newPlatform) {
-                        const sourceParsed = parseFn ? parseFn(sourceObj.UniqueName) : { baseName: 'Platform_flat' };
+                        if (!newPlatform) {
+                            console.error(`[ExtendWithPitchMulti] Failed to create platform at step ${step}`);
+                            break;
+                        }
+
+                        const sourceParsed = parseFn ? parseFn(currentSource.UniqueName) : { baseName: 'Platform_flat' };
                         const newBaseName = sourceParsed.baseName || 'Platform_flat';
                         
                         // Keep source group name and perform name deduplication
@@ -3172,6 +3191,8 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         scene.add(mesh);
                         objectMeshes.set(newPlatform.UniqueName, mesh);
                         createdPlatforms.push(newPlatform);
+
+                        currentSource = newPlatform;
                     }
                 });
 
@@ -3224,51 +3245,63 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                 }
             }
 
-            // Create new platform using connectPlatformToEdge function
-            const newPlatform = connectFn(selectedObject, {
-                edgeDirection: edgeDirection,
-                angleOffset: angleOffset
-            });
-
-            if (!newPlatform) {
-                console.error("[ExtendWithPitch] Failed to create platform");
-                alert("Failed to create connected platform");
-                return;
-            }
-
-            // Add to group - name deduplication
+            const createdPlatforms = [];
             const usedNames = new Set(sceneryObjects.map(obj => obj.UniqueName));
-            const sourceParsed = parseFn ? parseFn(selectedObject.UniqueName) : { baseName: 'Platform_flat' };
-            const newBaseName = sourceParsed.baseName || 'Platform_flat';
-            
-            let counter = 1;
-            let candidateName = `g-${groupName}_${newBaseName}_${counter}`;
-            while (usedNames.has(candidateName)) {
-                counter++;
-                candidateName = `g-${groupName}_${newBaseName}_${counter}`;
+            let currentSource = selectedObject;
+            const totalSteps = 1 + repeatCount;
+
+            for (let step = 0; step < totalSteps; step++) {
+                const newPlatform = connectFn(currentSource, {
+                    edgeDirection: edgeDirection,
+                    angleOffset: angleOffset
+                });
+
+                if (!newPlatform) {
+                    console.error(`[ExtendWithPitch] Failed to create platform at step ${step}`);
+                    alert("Failed to create connected platform");
+                    break;
+                }
+
+                const sourceParsed = parseFn ? parseFn(currentSource.UniqueName) : { baseName: 'Platform_flat' };
+                const newBaseName = sourceParsed.baseName || 'Platform_flat';
+                
+                let counter = 1;
+                let candidateName = `g-${groupName}_${newBaseName}_${counter}`;
+                while (usedNames.has(candidateName)) {
+                    counter++;
+                    candidateName = `g-${groupName}_${newBaseName}_${counter}`;
+                }
+
+                newPlatform.UniqueName = candidateName;
+                usedNames.add(candidateName);
+
+                console.log(`[ExtendWithPitch] Created platform (step ${step + 1}/${totalSteps}): ${newPlatform.UniqueName}`);
+                console.log(`[ExtendWithPitch] Position: (${newPlatform.globalPosition.x.toFixed(2)}, ${newPlatform.globalPosition.y.toFixed(2)}, ${newPlatform.globalPosition.z.toFixed(2)})`);
+
+                sceneryObjects.push(newPlatform);
+                const mesh = createObjectMesh(newPlatform);
+                scene.add(mesh);
+                objectMeshes.set(newPlatform.UniqueName, mesh);
+                createdPlatforms.push(newPlatform);
+
+                currentSource = newPlatform;
             }
 
-            newPlatform.UniqueName = candidateName;
+            if (createdPlatforms.length > 0) {
+                populateObjectList(sceneryObjects);
+                selectObject(currentSource);
 
-            console.log(`[ExtendWithPitch] Created platform: ${newPlatform.UniqueName}`);
-            console.log(`[ExtendWithPitch] Position: (${newPlatform.globalPosition.x.toFixed(2)}, ${newPlatform.globalPosition.y.toFixed(2)}, ${newPlatform.globalPosition.z.toFixed(2)})`);
+                if (typeof window.takeSnapshot === 'function') {
+                    window.takeSnapshot(`[3D] Extended platform ${currentSource.UniqueName}${createdPlatforms.length > 1 ? ` (${createdPlatforms.length} platforms)` : ''}`);
+                }
+                markDirty();
 
-            // Add to scene
-            sceneryObjects.push(newPlatform);
-            const mesh = createObjectMesh(newPlatform);
-            scene.add(mesh);
-            objectMeshes.set(newPlatform.UniqueName, mesh);
-
-            // Update UI
-            populateObjectList(sceneryObjects);
-            selectObject(newPlatform);
-
-            if (typeof window.takeSnapshot === 'function') {
-                window.takeSnapshot(`[3D] Extended platform ${newPlatform.UniqueName}`);
+                if (createdPlatforms.length === 1) {
+                    alert(`Created platform: ${createdPlatforms[0].UniqueName}\nGroup: ${groupName}`);
+                } else {
+                    alert(`Created ${createdPlatforms.length} platforms in group: ${groupName}`);
+                }
             }
-            markDirty();
-
-            alert(`Created platform: ${newPlatform.UniqueName}\nGroup: ${groupName}`);
         }
 
         // Expose extend handlers
