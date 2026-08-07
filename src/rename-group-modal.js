@@ -1,7 +1,26 @@
-// rename-group-modal.js - Rename Group functionality with modal
+// rename-group-modal.js - Rename Group & Change Group functionality with modal
 
 /**
- * Creates and shows a rename group modal
+ * Calculates object counts for all groups in the mission
+ * @param {Array} allObjects - All scenery objects
+ * @returns {Map<string, number>} Map of groupName -> count
+ */
+function getGroupObjectCounts(allObjects) {
+    const pFunc = window.parseGroupName || parseGroupName;
+    const counts = new Map();
+    (allObjects || []).forEach(obj => {
+        if (!obj || !obj.UniqueName) return;
+        const parsed = pFunc(obj.UniqueName);
+        if (parsed && parsed.groupName) {
+            counts.set(parsed.groupName, (counts.get(parsed.groupName) || 0) + 1);
+        }
+    });
+    return counts;
+}
+window.getGroupObjectCounts = getGroupObjectCounts;
+
+/**
+ * Creates and shows a rename group modal for a single object
  * @param {Object} selectedObject - The currently selected object  
  * @param {Array} allObjects - All scenery objects
  * @param {Function} onSuccess - Callback when rename is successful
@@ -12,7 +31,6 @@ function showRenameGroupModal(selectedObject, allObjects, onSuccess) {
         return;
     }
 
-    // Use global parseGroupName
     const pFunc = window.parseGroupName || parseGroupName;
     const parsed = pFunc(selectedObject.UniqueName);
     if (!parsed.groupName) {
@@ -21,36 +39,43 @@ function showRenameGroupModal(selectedObject, allObjects, onSuccess) {
     }
 
     const currentGroupName = parsed.groupName;
+    const groupCounts = getGroupObjectCounts(allObjects);
+    const totalInGroup = groupCounts.get(currentGroupName) || 1;
 
-    // Create modal HTML if it doesn't exist
     if (!document.getElementById('rename-group-modal')) {
         window.createRenameGroupModalHTML();
     }
 
-    // Reset title to single object default
     const headerTitle = document.querySelector('#rename-group-modal .rename-modal-header h3');
     if (headerTitle) {
         headerTitle.textContent = 'Rename Group';
     }
 
-    // Set current group name in the title
     document.getElementById('rename-modal-current-group').textContent = currentGroupName;
+    
+    // Display total object count badge
+    const badgeEl = document.getElementById('rename-modal-object-count');
+    if (badgeEl) {
+        badgeEl.textContent = `📦 ${totalInGroup} object${totalInGroup > 1 ? 's' : ''} in group will be affected`;
+    }
 
-    // Clear the input
+    // Set explanation text
+    const explanationEl = document.getElementById('rename-modal-explanation');
+    if (explanationEl) {
+        explanationEl.textContent = `ℹ️ This operation renames group "g-${currentGroupName}" across ALL ${totalInGroup} object${totalInGroup > 1 ? 's' : ''} in the mission belonging to this group.`;
+    }
+
     const input = document.getElementById('rename-group-input');
     input.value = '';
     input.classList.remove('valid', 'invalid');
 
-    // Reset buttons
     document.getElementById('rename-check-btn').disabled = false;
     document.getElementById('rename-save-btn').disabled = true;
     document.getElementById('rename-validation-message').textContent = '';
 
-    // Show modal
     document.getElementById('rename-group-modal').style.display = 'flex';
     input.focus();
 
-    // Store context for later use
     window.renameGroupContext = {
         isMulti: false,
         currentGroupName: currentGroupName,
@@ -74,70 +99,191 @@ function showRenameGroupMultiModal(selectedObjects, allObjects, onSuccess) {
     }
 
     const pFunc = window.parseGroupName || parseGroupName;
-    let detectedGroupName = '';
-    for (const obj of selectedObjects) {
+    const groupCounts = getGroupObjectCounts(allObjects);
+    
+    // Find unique groups in selection
+    const detectedGroups = new Set();
+    selectedObjects.forEach(obj => {
         if (obj && obj.UniqueName) {
             const parsed = pFunc(obj.UniqueName);
             if (parsed && parsed.groupName) {
-                detectedGroupName = parsed.groupName;
-                break; // Pick whichever group is found first
+                detectedGroups.add(parsed.groupName);
             }
         }
-    }
+    });
 
-    // Create modal HTML if it doesn't exist
+    const groupArray = Array.from(detectedGroups);
+    const primaryGroup = groupArray.length > 0 ? groupArray[0] : '';
+    const totalInPrimaryGroup = primaryGroup ? (groupCounts.get(primaryGroup) || 0) : 0;
+
     if (!document.getElementById('rename-group-modal')) {
         window.createRenameGroupModalHTML();
     }
 
-    // Set header title for multi-selection
     const headerTitle = document.querySelector('#rename-group-modal .rename-modal-header h3');
     if (headerTitle) {
-        headerTitle.textContent = `Rename Group (${selectedObjects.length} Objects)`;
+        headerTitle.textContent = `Rename Group (${selectedObjects.length} Objects Selected)`;
     }
 
-    // Set current group display
     const currentGroupEl = document.getElementById('rename-modal-current-group');
     if (currentGroupEl) {
-        currentGroupEl.textContent = detectedGroupName || 'None/Mixed';
+        currentGroupEl.textContent = groupArray.length === 1 ? primaryGroup : (groupArray.length > 1 ? groupArray.join(', ') : 'None');
     }
 
-    // Pre-fill input with detected group name if available
+    const badgeEl = document.getElementById('rename-modal-object-count');
+    if (badgeEl) {
+        if (groupArray.length === 1) {
+            badgeEl.textContent = `📦 ${totalInPrimaryGroup} object${totalInPrimaryGroup > 1 ? 's' : ''} in group "g-${primaryGroup}" across mission`;
+        } else if (groupArray.length > 1) {
+            let totalAffected = 0;
+            groupArray.forEach(g => totalAffected += (groupCounts.get(g) || 0));
+            badgeEl.textContent = `📦 ${groupArray.length} groups (${totalAffected} objects total in mission)`;
+        } else {
+            badgeEl.textContent = `📦 No grouped objects selected`;
+        }
+    }
+
+    const explanationEl = document.getElementById('rename-modal-explanation');
+    if (explanationEl) {
+        explanationEl.textContent = `ℹ️ This operation renames the ENTIRE group across ALL objects in the mission that belong to the affected group(s).`;
+    }
+
     const input = document.getElementById('rename-group-input');
-    input.value = detectedGroupName || '';
+    input.value = primaryGroup || '';
     input.classList.remove('valid', 'invalid');
 
-    // Reset buttons
     const checkBtn = document.getElementById('rename-check-btn');
     const saveBtn = document.getElementById('rename-save-btn');
     if (checkBtn) checkBtn.disabled = false;
-    if (saveBtn) saveBtn.disabled = false; // Enabled for quick apply
+    if (saveBtn) saveBtn.disabled = false;
 
     const validationMsg = document.getElementById('rename-validation-message');
     if (validationMsg) {
-        if (detectedGroupName) {
-            validationMsg.textContent = `ℹ️ Detected existing group "${detectedGroupName}". Change or confirm rename for all selected objects.`;
+        if (primaryGroup) {
+            validationMsg.textContent = `ℹ️ Target group: "g-${primaryGroup}". Confirm new name to rename entire group.`;
             validationMsg.className = 'rename-validation-message success';
         } else {
-            validationMsg.textContent = `ℹ️ Enter new group name to apply to all ${selectedObjects.length} selected objects.`;
+            validationMsg.textContent = `ℹ️ Enter new group name to apply to selected objects.`;
             validationMsg.className = 'rename-validation-message success';
         }
     }
 
-    // Show modal
     document.getElementById('rename-group-modal').style.display = 'flex';
     input.focus();
 
-    // Store context for later use
     window.renameGroupContext = {
         isMulti: true,
-        detectedGroupName: detectedGroupName,
+        detectedGroupName: primaryGroup,
         selectedObjects: selectedObjects,
         allObjects: allObjects,
         onSuccess: onSuccess
     };
 }
 window.showRenameGroupMultiModal = showRenameGroupMultiModal;
+
+/**
+ * Creates and shows the Change Group modal (Move selected objects to new or existing group)
+ * @param {Array|Object} selectedObjects - Selected object or array of objects
+ * @param {Array} allObjects - All scenery objects
+ * @param {Function} onSuccess - Callback when move is successful
+ */
+function showChangeGroupModal(selectedObjects, allObjects, onSuccess) {
+    const objs = Array.isArray(selectedObjects) ? selectedObjects : (selectedObjects ? [selectedObjects] : []);
+    if (objs.length === 0) {
+        window.showNotification('Please select objects first', 'error');
+        return;
+    }
+
+    if (!document.getElementById('change-group-modal')) {
+        window.createChangeGroupModalHTML();
+    }
+
+    const headerTitle = document.querySelector('#change-group-modal .rename-modal-header h3');
+    if (headerTitle) {
+        headerTitle.textContent = `Change Group (${objs.length} Object${objs.length > 1 ? 's' : ''})`;
+    }
+
+    // Explanation banner
+    const explanationEl = document.getElementById('change-modal-explanation');
+    if (explanationEl) {
+        explanationEl.textContent = `ℹ️ Changes group for ONLY the ${objs.length} selected object${objs.length > 1 ? 's' : ''}. Remaining objects in their original groups will not be changed.`;
+    }
+
+    // Selected Breakdown
+    const pFunc = window.parseGroupName || parseGroupName;
+    const groupCounts = getGroupObjectCounts(allObjects);
+    const selectedGroupBreakdown = new Map();
+    let ungroupedCount = 0;
+
+    objs.forEach(o => {
+        if (o && o.UniqueName) {
+            const parsed = pFunc(o.UniqueName);
+            if (parsed && parsed.groupName) {
+                selectedGroupBreakdown.set(parsed.groupName, (selectedGroupBreakdown.get(parsed.groupName) || 0) + 1);
+            } else {
+                ungroupedCount++;
+            }
+        }
+    });
+
+    const breakdownItems = [];
+    selectedGroupBreakdown.forEach((count, gName) => {
+        const total = groupCounts.get(gName) || count;
+        breakdownItems.push(`<b>g-${gName}</b> (${count}/${total} selected)`);
+    });
+    if (ungroupedCount > 0) {
+        breakdownItems.push(`<b>Ungrouped</b> (${ungroupedCount})`);
+    }
+
+    const breakdownEl = document.getElementById('change-modal-breakdown');
+    if (breakdownEl) {
+        breakdownEl.innerHTML = breakdownItems.join(' • ');
+    }
+
+    // Populate existing groups dropdown
+    const existingSelect = document.getElementById('change-group-existing-select');
+    if (existingSelect) {
+        existingSelect.innerHTML = '<option value="">-- Select Existing Group --</option>';
+        groupCounts.forEach((count, gName) => {
+            const opt = document.createElement('option');
+            opt.value = gName;
+            opt.textContent = `g-${gName} (${count} objects)`;
+            existingSelect.appendChild(opt);
+        });
+    }
+
+    // Reset inputs & radio toggles
+    const radioNew = document.getElementById('change-target-radio-new');
+    const radioExisting = document.getElementById('change-target-radio-existing');
+    if (radioNew) radioNew.checked = true;
+    if (radioExisting) radioExisting.checked = false;
+
+    const newInput = document.getElementById('change-group-new-input');
+    if (newInput) {
+        newInput.value = '';
+        newInput.disabled = false;
+    }
+    if (existingSelect) existingSelect.disabled = true;
+
+    const saveBtn = document.getElementById('change-save-btn');
+    if (saveBtn) saveBtn.disabled = true;
+
+    const msgEl = document.getElementById('change-validation-message');
+    if (msgEl) {
+        msgEl.textContent = 'ℹ️ Select "Create New Group" or choose an "Existing Group".';
+        msgEl.className = 'rename-validation-message success';
+    }
+
+    document.getElementById('change-group-modal').style.display = 'flex';
+    if (newInput) newInput.focus();
+
+    window.changeGroupContext = {
+        selectedObjects: objs,
+        allObjects: allObjects,
+        onSuccess: onSuccess
+    };
+}
+window.showChangeGroupModal = showChangeGroupModal;
 
 /**
  * Creates the rename group modal HTML and adds it to the page
@@ -152,10 +298,15 @@ function createRenameGroupModalHTML() {
                 </div>
                 
                 <div class="rename-modal-body">
+                    <div id="rename-modal-explanation" style="font-size: 12px; color: #00d4ff; background: rgba(0,212,255,0.1); border: 1px solid #0f3460; padding: 10px 12px; border-radius: 6px; margin-bottom: 15px; line-height: 1.4;">
+                        ℹ️ This operation renames the group prefix across all objects in the mission belonging to this group.
+                    </div>
+
                     <div class="rename-current-group">
-                        <label>Current Group:</label>
-                        <div class="rename-current-value">
-                            g-<span id="rename-modal-current-group">-</span>
+                        <label>Current Group & Impact:</label>
+                        <div class="rename-current-value" style="display: flex; justify-content: space-between; align-items: center;">
+                            <span>g-<span id="rename-modal-current-group">-</span></span>
+                            <span id="rename-modal-object-count" style="font-size: 11px; color: #00ff88; background: rgba(0,255,136,0.15); padding: 3px 8px; border-radius: 12px; font-weight: normal;">📦 0 objects</span>
                         </div>
                     </div>
                     
@@ -176,7 +327,7 @@ function createRenameGroupModalHTML() {
                     <div id="rename-validation-message" class="rename-validation-message"></div>
                     
                     <div class="rename-button-group">
-    <button id="rename-check-btn" class="rename-btn rename-check-btn" onclick="window.checkGroupNameAvailability()">
+                        <button id="rename-check-btn" class="rename-btn rename-check-btn" onclick="window.checkGroupNameAvailability()">
                             🔍 Check Availability
                         </button>
                         <button id="rename-save-btn" class="rename-btn rename-save-btn" onclick="window.saveGroupRename()" disabled>
@@ -189,8 +340,120 @@ function createRenameGroupModalHTML() {
     `;
 
     document.body.insertAdjacentHTML('beforeend', modalHTML);
+    injectModalStyles();
 
-    // Add CSS styles
+    // Keydown listeners
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && document.getElementById('rename-group-modal')?.style.display === 'flex') {
+            window.closeRenameGroupModal();
+        }
+        if (e.key === 'Enter' && document.getElementById('rename-group-modal')?.style.display === 'flex') {
+            const saveBtn = document.getElementById('rename-save-btn');
+            if (saveBtn && !saveBtn.disabled) {
+                window.saveGroupRename();
+            } else {
+                window.checkGroupNameAvailability();
+            }
+        }
+    });
+}
+window.createRenameGroupModalHTML = createRenameGroupModalHTML;
+
+/**
+ * Creates the Change Group modal HTML and adds it to the page
+ */
+function createChangeGroupModalHTML() {
+    const modalHTML = `
+        <div id="change-group-modal" class="rename-modal">
+            <div class="rename-modal-content">
+                <div class="rename-modal-header">
+                    <h3>Change Group</h3>
+                    <button class="rename-modal-close" onclick="window.closeChangeGroupModal()">×</button>
+                </div>
+                
+                <div class="rename-modal-body">
+                    <div id="change-modal-explanation" style="font-size: 12px; color: #ffb74d; background: rgba(255,183,77,0.1); border: 1px solid #e67e22; padding: 10px 12px; border-radius: 6px; margin-bottom: 15px; line-height: 1.4;">
+                        ℹ️ Changes group for ONLY the selected object(s). Remaining objects in their original groups will not be changed.
+                    </div>
+
+                    <div class="rename-current-group" style="margin-bottom: 15px;">
+                        <label>Selected Breakdown:</label>
+                        <div id="change-modal-breakdown" style="font-size: 12px; color: #00d4ff; background: rgba(0,212,255,0.08); border: 1px solid #0f3460; padding: 8px 12px; border-radius: 6px;">
+                            -
+                        </div>
+                    </div>
+
+                    <!-- Target Group Selection Radios -->
+                    <div style="margin-bottom: 15px;">
+                        <label style="display: block; font-size: 12px; color: #6a8caf; margin-bottom: 8px;">Target Group Action:</label>
+                        
+                        <div style="margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+                            <input type="radio" id="change-target-radio-new" name="changeTargetGroup" value="new" checked onchange="window.onChangeGroupTargetModeChange()">
+                            <label for="change-target-radio-new" style="color: #e0e0e0; font-size: 13px; cursor: pointer;">Create New Group</label>
+                        </div>
+                        
+                        <div class="rename-input-wrapper" style="margin-bottom: 12px; margin-left: 24px;">
+                            <span class="rename-prefix">g-</span>
+                            <input 
+                                type="text" 
+                                id="change-group-new-input" 
+                                placeholder="Enter new group name"
+                                maxlength="50"
+                                oninput="window.checkChangeGroupAvailability()"
+                            />
+                        </div>
+
+                        <div style="margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+                            <input type="radio" id="change-target-radio-existing" name="changeTargetGroup" value="existing" onchange="window.onChangeGroupTargetModeChange()">
+                            <label for="change-target-radio-existing" style="color: #e0e0e0; font-size: 13px; cursor: pointer;">Move to Existing Group</label>
+                        </div>
+
+                        <div style="margin-left: 24px;">
+                            <select id="change-group-existing-select" style="width: 100%; padding: 10px; background: rgba(0,212,255,0.1); border: 2px solid #0f3460; border-radius: 6px; color: #00d4ff; font-family: monospace; font-size: 14px; outline: none;" disabled onchange="window.checkChangeGroupAvailability()">
+                                <option value="">-- Select Existing Group --</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div id="change-validation-message" class="rename-validation-message"></div>
+                    
+                    <div class="rename-button-group">
+                        <button id="change-check-btn" class="rename-btn rename-check-btn" onclick="window.checkChangeGroupAvailability()">
+                            🔍 Check Availability
+                        </button>
+                        <button id="change-save-btn" class="rename-btn rename-save-btn" onclick="window.saveGroupChange()" disabled>
+                            ✅ Move Objects
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    document.body.insertAdjacentHTML('beforeend', modalHTML);
+    injectModalStyles();
+
+    // Keydown listeners
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && document.getElementById('change-group-modal')?.style.display === 'flex') {
+            window.closeChangeGroupModal();
+        }
+        if (e.key === 'Enter' && document.getElementById('change-group-modal')?.style.display === 'flex') {
+            const saveBtn = document.getElementById('change-save-btn');
+            if (saveBtn && !saveBtn.disabled) {
+                window.saveGroupChange();
+            } else {
+                window.checkChangeGroupAvailability();
+            }
+        }
+    });
+}
+window.createChangeGroupModalHTML = createChangeGroupModalHTML;
+
+/**
+ * Injects modal CSS styles if not already present
+ */
+function injectModalStyles() {
     if (!document.getElementById('rename-group-modal-styles')) {
         const styles = document.createElement('style');
         styles.id = 'rename-group-modal-styles';
@@ -213,8 +476,8 @@ function createRenameGroupModalHTML() {
                 background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
                 border: 2px solid #00d4ff;
                 border-radius: 12px;
-                width: 500px;
-                max-width: 90vw;
+                width: 520px;
+                max-width: 92vw;
                 box-shadow: 0 10px 50px rgba(0, 212, 255, 0.3);
             }
             
@@ -222,7 +485,7 @@ function createRenameGroupModalHTML() {
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
-                padding: 20px 25px;
+                padding: 18px 24px;
                 border-bottom: 2px solid #0f3460;
                 background: linear-gradient(135deg, #0f3460 0%, #16213e 100%);
             }
@@ -256,29 +519,29 @@ function createRenameGroupModalHTML() {
             }
             
             .rename-modal-body {
-                padding: 25px;
+                padding: 22px 25px;
             }
             
             .rename-current-group {
-                margin-bottom: 25px;
+                margin-bottom: 20px;
             }
             
             .rename-current-group label {
                 display: block;
                 font-size: 12px;
                 color: #6a8caf;
-                margin-bottom: 8px;
+                margin-bottom: 6px;
                 font-weight: 500;
             }
             
             .rename-current-value {
-                padding: 12px 15px;
+                padding: 10px 14px;
                 background: rgba(0, 212, 255, 0.1);
                 border: 1px solid #0f3460;
                 border-radius: 6px;
                 color: #00d4ff;
                 font-family: 'Courier New', monospace;
-                font-size: 16px;
+                font-size: 15px;
                 font-weight: 600;
             }
             
@@ -290,7 +553,7 @@ function createRenameGroupModalHTML() {
                 display: block;
                 font-size: 13px;
                 color: #6a8caf;
-                margin-bottom: 10px;
+                margin-bottom: 8px;
                 font-weight: 500;
             }
             
@@ -310,33 +573,23 @@ function createRenameGroupModalHTML() {
                 pointer-events: none;
             }
             
-            #rename-group-input {
+            #rename-group-input, #change-group-new-input {
                 width: 100%;
-                padding: 12px 12px 12px 35px;
+                padding: 10px 12px 10px 35px;
                 background: rgba(0, 212, 255, 0.1);
                 border: 2px solid #0f3460;
                 border-radius: 6px;
                 color: #e0e0e0;
-                font-size: 16px;
+                font-size: 15px;
                 font-family: 'Courier New', monospace;
                 outline: none;
                 transition: all 0.3s;
             }
             
-            #rename-group-input:focus {
+            #rename-group-input:focus, #change-group-new-input:focus {
                 border-color: #00d4ff;
                 background: rgba(0, 212, 255, 0.15);
                 box-shadow: 0 0 10px rgba(0, 212, 255, 0.2);
-            }
-            
-            #rename-group-input.valid {
-                border-color: #00ff88;
-                background: rgba(0, 255, 136, 0.1);
-            }
-            
-            #rename-group-input.invalid {
-                border-color: #ff5555;
-                background: rgba(255, 85, 85, 0.1);
             }
             
             .rename-hint {
@@ -350,7 +603,7 @@ function createRenameGroupModalHTML() {
                 min-height: 24px;
                 font-size: 13px;
                 margin-bottom: 15px;
-                padding: 8px;
+                padding: 8px 12px;
                 border-radius: 4px;
                 transition: all 0.3s;
             }
@@ -418,27 +671,22 @@ function createRenameGroupModalHTML() {
         `;
         document.head.appendChild(styles);
     }
-
-    // Close modal on Escape key
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && document.getElementById('rename-group-modal').style.display === 'flex') {
-            window.closeRenameGroupModal();
-        }
-    });
-
-    // Allow Enter key to submit
-    document.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' && document.getElementById('rename-group-modal').style.display === 'flex') {
-            const saveBtn = document.getElementById('rename-save-btn');
-            if (!saveBtn.disabled) {
-                window.saveGroupRename();
-            } else {
-                window.checkGroupNameAvailability();
-            }
-        }
-    });
 }
-window.createRenameGroupModalHTML = createRenameGroupModalHTML;
+
+/**
+ * Handles radio button toggles in Change Group modal
+ */
+function onChangeGroupTargetModeChange() {
+    const isNew = document.getElementById('change-target-radio-new')?.checked;
+    const newInput = document.getElementById('change-group-new-input');
+    const existingSelect = document.getElementById('change-group-existing-select');
+
+    if (newInput) newInput.disabled = !isNew;
+    if (existingSelect) existingSelect.disabled = isNew;
+
+    checkChangeGroupAvailability();
+}
+window.onChangeGroupTargetModeChange = onChangeGroupTargetModeChange;
 
 /**
  * Closes the rename group modal
@@ -451,31 +699,34 @@ function closeRenameGroupModal() {
 window.closeRenameGroupModal = closeRenameGroupModal;
 
 /**
- * Validates the group name format
- * @param {string} groupName - The group name to validate (without g- prefix)
- * @returns {Object} { valid: boolean, message: string }
+ * Closes the change group modal
+ */
+function closeChangeGroupModal() {
+    const modal = document.getElementById('change-group-modal');
+    if (modal) modal.style.display = 'none';
+    window.changeGroupContext = null;
+}
+window.closeChangeGroupModal = closeChangeGroupModal;
+
+/**
+ * Validates group name format (no underscores, alphanumeric only)
  */
 function validateGroupNameFormat(groupName) {
     if (!groupName || groupName.trim() === '') {
         return { valid: false, message: 'Group name cannot be empty' };
     }
-
-    // Check for underscores (not allowed in group names)
     if (groupName.includes('_')) {
         return { valid: false, message: 'Group names cannot contain underscores' };
     }
-
-    // Check for valid characters (letters and numbers only)
     if (!/^[a-zA-Z0-9]+$/.test(groupName)) {
         return { valid: false, message: 'Group names can only contain letters and numbers' };
     }
-
     return { valid: true, message: '' };
 }
 window.validateGroupNameFormat = validateGroupNameFormat;
 
 /**
- * Checks if the new group name is available
+ * Checks if new group name is available for Rename Group
  */
 function checkGroupNameAvailability() {
     const input = document.getElementById('rename-group-input');
@@ -484,7 +735,6 @@ function checkGroupNameAvailability() {
     const messageEl = document.getElementById('rename-validation-message');
     const saveBtn = document.getElementById('rename-save-btn');
 
-    // Validate format
     const formatCheck = window.validateGroupNameFormat(newGroupName);
     if (!formatCheck.valid) {
         input.classList.remove('valid');
@@ -499,7 +749,6 @@ function checkGroupNameAvailability() {
     if (!context) return;
 
     if (!context.isMulti) {
-        // Check if same as current
         if (newGroupName === context.currentGroupName) {
             input.classList.remove('valid');
             input.classList.add('invalid');
@@ -509,7 +758,6 @@ function checkGroupNameAvailability() {
             return;
         }
 
-        // Check if group name already exists
         const groupPrefix = `g-${newGroupName}_`;
         const exists = context.allObjects.some(obj => obj.UniqueName.startsWith(groupPrefix));
 
@@ -527,7 +775,6 @@ function checkGroupNameAvailability() {
             saveBtn.disabled = false;
         }
     } else {
-        // Multi-selection check
         input.classList.remove('invalid');
         input.classList.add('valid');
         messageEl.textContent = `✅ Group name "g-${newGroupName}" ready to apply for ${context.selectedObjects.length} objects!`;
@@ -538,7 +785,52 @@ function checkGroupNameAvailability() {
 window.checkGroupNameAvailability = checkGroupNameAvailability;
 
 /**
- * Saves the group rename
+ * Checks target group availability for Change Group modal
+ */
+function checkChangeGroupAvailability() {
+    const context = window.changeGroupContext;
+    if (!context) return;
+
+    const isNew = document.getElementById('change-target-radio-new')?.checked;
+    const messageEl = document.getElementById('change-validation-message');
+    const saveBtn = document.getElementById('change-save-btn');
+    if (!messageEl || !saveBtn) return;
+
+    if (isNew) {
+        const input = document.getElementById('change-group-new-input');
+        const newGroupName = input ? input.value.trim() : '';
+
+        const formatCheck = window.validateGroupNameFormat(newGroupName);
+        if (!formatCheck.valid) {
+            messageEl.textContent = '❌ ' + formatCheck.message;
+            messageEl.className = 'rename-validation-message error';
+            saveBtn.disabled = true;
+            return;
+        }
+
+        messageEl.textContent = `✅ New group "g-${newGroupName}" ready for ${context.selectedObjects.length} object(s).`;
+        messageEl.className = 'rename-validation-message success';
+        saveBtn.disabled = false;
+    } else {
+        const existingSelect = document.getElementById('change-group-existing-select');
+        const selectedGroup = existingSelect ? existingSelect.value : '';
+
+        if (!selectedGroup) {
+            messageEl.textContent = '❌ Please select an existing group from the dropdown.';
+            messageEl.className = 'rename-validation-message error';
+            saveBtn.disabled = true;
+            return;
+        }
+
+        messageEl.textContent = `✅ Moving ${context.selectedObjects.length} object(s) into existing group "g-${selectedGroup}".`;
+        messageEl.className = 'rename-validation-message success';
+        saveBtn.disabled = false;
+    }
+}
+window.checkChangeGroupAvailability = checkChangeGroupAvailability;
+
+/**
+ * Saves group rename across mission
  */
 function saveGroupRename() {
     const context = window.renameGroupContext;
@@ -547,7 +839,6 @@ function saveGroupRename() {
     const input = document.getElementById('rename-group-input');
     const newGroupName = input.value.trim();
 
-    // Validate format
     const formatCheck = window.validateGroupNameFormat(newGroupName);
     if (!formatCheck.valid) {
         window.showNotification(formatCheck.message, 'error');
@@ -558,7 +849,6 @@ function saveGroupRename() {
         const oldGroupPrefix = `g-${context.currentGroupName}_`;
         const newGroupPrefix = `g-${newGroupName}_`;
 
-        // Find all objects in the group
         const objectsToRename = context.allObjects.filter(obj =>
             obj.UniqueName.startsWith(oldGroupPrefix)
         );
@@ -566,62 +856,45 @@ function saveGroupRename() {
         console.log(`[RenameGroup] Renaming ${objectsToRename.length} objects from "${oldGroupPrefix}" to "${newGroupPrefix}"`);
 
         let renamedCount = 0;
-
-        // Rename each object
         objectsToRename.forEach(obj => {
             const oldName = obj.UniqueName;
             const newName = oldName.replace(oldGroupPrefix, newGroupPrefix);
 
-            // Update object
             obj.UniqueName = newName;
 
-            // Update mesh map if it exists
             if (window.objectMeshes && window.objectMeshes.has(oldName)) {
                 const mesh = window.objectMeshes.get(oldName);
                 window.objectMeshes.delete(oldName);
                 window.objectMeshes.set(newName, mesh);
 
-                // Update mesh user data
                 if (mesh.userData && mesh.userData.objectData) {
                     mesh.userData.objectData.UniqueName = newName;
                 }
             }
-
             renamedCount++;
         });
 
         window.showNotification(`Successfully renamed ${renamedCount} objects from group "g-${context.currentGroupName}" to "g-${newGroupName}"`, 'success');
-
-        // Close modal
         window.closeRenameGroupModal();
 
-        // Call success callback if provided
-        if (context.onSuccess) {
-            context.onSuccess(newGroupName, renamedCount);
-        }
-
-        // Refresh UI if functions exist
+        if (context.onSuccess) context.onSuccess(newGroupName, renamedCount);
         if (typeof window.populateObjectList === 'function' && window.sceneryObjects) {
             window.populateObjectList(window.sceneryObjects);
         }
-
-        // Refresh display
         if (window.selectedObject && typeof window.selectObject === 'function') {
             window.selectObject(window.selectedObject);
         }
+        if (typeof window.markDirty === 'function') window.markDirty();
     } else {
-        // Multi-selection rename logic
         const newGroupPrefix = `g-${newGroupName}_`;
         const selectedObjects = context.selectedObjects;
         const allObjects = context.allObjects;
         const pFunc = window.parseGroupName || parseGroupName;
 
         const existingNames = new Set(allObjects.map(o => o.UniqueName));
-        // Remove old names of selected objects from existing set temporarily
         selectedObjects.forEach(obj => existingNames.delete(obj.UniqueName));
 
         let renamedCount = 0;
-
         selectedObjects.forEach(obj => {
             const oldName = obj.UniqueName;
             const parsed = pFunc(oldName);
@@ -648,7 +921,6 @@ function saveGroupRename() {
             existingNames.add(finalName);
             obj.UniqueName = finalName;
 
-            // Update mesh map
             if (window.objectMeshes && window.objectMeshes.has(oldName)) {
                 const mesh = window.objectMeshes.get(oldName);
                 window.objectMeshes.delete(oldName);
@@ -658,30 +930,120 @@ function saveGroupRename() {
                     mesh.userData.objectData.UniqueName = finalName;
                 }
             }
-
             renamedCount++;
         });
 
         window.showNotification(`Successfully updated group to "g-${newGroupName}" for ${renamedCount} objects`, 'success');
-
         window.closeRenameGroupModal();
 
-        if (context.onSuccess) {
-            context.onSuccess(newGroupName, renamedCount);
-        }
-
+        if (context.onSuccess) context.onSuccess(newGroupName, renamedCount);
         if (typeof window.populateObjectList === 'function' && window.sceneryObjects) {
             window.populateObjectList(window.sceneryObjects);
         }
-
         if (typeof window.showMultiProperties === 'function' && window.selectedObjects) {
             window.showMultiProperties(window.selectedObjects);
         }
-
         if (typeof window.markDirty === 'function') window.markDirty();
     }
 }
 window.saveGroupRename = saveGroupRename;
+
+/**
+ * Saves group change for selected objects (Move to New or Existing Group)
+ */
+function saveGroupChange() {
+    const context = window.changeGroupContext;
+    if (!context || !context.selectedObjects || context.selectedObjects.length === 0) return;
+
+    const isNew = document.getElementById('change-target-radio-new')?.checked;
+    let targetGroupName = '';
+
+    if (isNew) {
+        const input = document.getElementById('change-group-new-input');
+        targetGroupName = input ? input.value.trim() : '';
+        const formatCheck = window.validateGroupNameFormat(targetGroupName);
+        if (!formatCheck.valid) {
+            window.showNotification(formatCheck.message, 'error');
+            return;
+        }
+    } else {
+        const existingSelect = document.getElementById('change-group-existing-select');
+        targetGroupName = existingSelect ? existingSelect.value : '';
+        if (!targetGroupName) {
+            window.showNotification('Please select an existing group', 'error');
+            return;
+        }
+    }
+
+    const newGroupPrefix = `g-${targetGroupName}_`;
+    const selectedObjects = context.selectedObjects;
+    const allObjects = context.allObjects;
+    const pFunc = window.parseGroupName || parseGroupName;
+
+    const existingNames = new Set(allObjects.map(o => o.UniqueName));
+    selectedObjects.forEach(obj => existingNames.delete(obj.UniqueName));
+
+    let movedCount = 0;
+
+    selectedObjects.forEach(obj => {
+        const oldName = obj.UniqueName;
+        const parsed = pFunc(oldName);
+
+        let restOfName = '';
+        if (parsed.groupName) {
+            const oldGroupPrefix = `g-${parsed.groupName}_`;
+            restOfName = oldName.startsWith(oldGroupPrefix)
+                ? oldName.substring(oldGroupPrefix.length)
+                : oldName.replace(/^g-[^_]+_/, '');
+        } else {
+            restOfName = oldName;
+        }
+
+        let candidateName = `${newGroupPrefix}${restOfName}`;
+        let finalName = candidateName;
+        let counter = 1;
+
+        while (existingNames.has(finalName)) {
+            const baseWithoutNum = restOfName.replace(/_\d+$/, '');
+            finalName = `${newGroupPrefix}${baseWithoutNum}_${counter}`;
+            counter++;
+        }
+
+        existingNames.add(finalName);
+        obj.UniqueName = finalName;
+
+        if (window.objectMeshes && window.objectMeshes.has(oldName)) {
+            const mesh = window.objectMeshes.get(oldName);
+            window.objectMeshes.delete(oldName);
+            window.objectMeshes.set(finalName, mesh);
+
+            if (mesh.userData && mesh.userData.objectData) {
+                mesh.userData.objectData.UniqueName = finalName;
+            }
+        }
+        movedCount++;
+    });
+
+    window.showNotification(`Successfully moved ${movedCount} object(s) into group "g-${targetGroupName}"`, 'success');
+    window.closeChangeGroupModal();
+
+    if (context.onSuccess) context.onSuccess(targetGroupName, movedCount);
+
+    if (typeof window.populateObjectList === 'function' && window.sceneryObjects) {
+        window.populateObjectList(window.sceneryObjects);
+    }
+    if (selectedObjects.length === 1 && typeof window.selectObject === 'function') {
+        window.selectObject(selectedObjects[0]);
+    } else if (typeof window.showMultiProperties === 'function' && window.selectedObjects) {
+        window.showMultiProperties(window.selectedObjects);
+    }
+
+    if (typeof window.takeSnapshot === 'function') {
+        window.takeSnapshot(`[3D] Changed group of ${movedCount} object(s) to g-${targetGroupName}`);
+    }
+    if (typeof window.markDirty === 'function') window.markDirty();
+}
+window.saveGroupChange = saveGroupChange;
 
 /**
  * Shows a notification message
@@ -689,7 +1051,6 @@ window.saveGroupRename = saveGroupRename;
  * @param {string} type - 'success' or 'error'
  */
 function showNotification(message, type = 'info') {
-    // Create notification if it doesn't exist
     let notification = document.getElementById('rename-notification');
     if (!notification) {
         notification = document.createElement('div');
@@ -711,7 +1072,6 @@ function showNotification(message, type = 'info') {
         document.body.appendChild(notification);
     }
 
-    // Set styles based on type
     if (type === 'success') {
         notification.style.background = 'linear-gradient(135deg, #00ff88 0%, #00c864 100%)';
         notification.style.color = '#000';
@@ -724,13 +1084,11 @@ function showNotification(message, type = 'info') {
 
     notification.textContent = message;
 
-    // Show notification
     setTimeout(() => {
         notification.style.opacity = '1';
         notification.style.transform = 'translateY(0)';
     }, 10);
 
-    // Hide after 3 seconds
     setTimeout(() => {
         notification.style.opacity = '0';
         notification.style.transform = 'translateY(-20px)';

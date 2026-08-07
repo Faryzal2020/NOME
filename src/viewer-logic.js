@@ -1557,9 +1557,10 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                     <div class="grid grid-cols-2 gap-2 mb-2">
                         <button class="save-btn text-[11px] py-1.5 px-2" style="background: #44aa44;" onclick="handleDuplicateSelectedObjects()">📋 Duplicate (${objects.length})</button>
                         <button class="save-btn text-[11px] py-1.5 px-2" style="background: #ff4444;" onclick="handleDeleteSelectedObjects()">🗑️ Delete (${objects.length})</button>
-                        <button class="save-btn text-[11px] py-1.5 px-2" style="background: #9b59b6;" onclick="handleRenameGroupMulti()">✏️ Rename Group</button>
+                        <button class="save-btn text-[11px] py-1.5 px-2" style="background: #9b59b6;" onclick="handleRenameGroupMulti()">🏷️ Rename Group</button>
+                        <button class="save-btn text-[11px] py-1.5 px-2" style="background: #8e44ad;" onclick="handleChangeGroupMulti()">📁 Change Group</button>
                         <button class="save-btn text-[11px] py-1.5 px-2" style="background: #e67e22;" onclick="handleSaveAsPrefabMulti()">💾 Save as Prefab</button>
-                        <button class="save-btn text-[11px] py-1.5 px-2 col-span-2" style="background: #2196F3;" onclick="handleExtendWithPitchMulti()">📐 Extend with Pitch (${objects.filter(o => o.type === 'Platform_flat').length})</button>
+                        <button class="save-btn text-[11px] py-1.5 px-2" style="background: #2196F3;" onclick="handleExtendWithPitchMulti()">📐 Extend Pitch (${objects.filter(o => o.type === 'Platform_flat').length})</button>
                     </div>
                     <button class="btn-secondary w-full text-xs py-1.5" onclick="window.selectObject(null, false)">Clear Selection</button>
                 </div>
@@ -1774,6 +1775,27 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
             }
         }
         window.handleRenameGroupMulti = handleRenameGroupMulti;
+
+        function handleChangeGroupMulti() {
+            console.log("[UI] Multi-Change Group Clicked");
+            if (!window.selectedObjects || window.selectedObjects.length === 0) {
+                if (typeof window.showNotification === 'function') {
+                    window.showNotification("Please select objects first", "error");
+                }
+                return;
+            }
+
+            if (typeof window.showChangeGroupModal === 'function') {
+                window.showChangeGroupModal(
+                    window.selectedObjects,
+                    sceneryObjects,
+                    function (targetGroup, count) {
+                        console.log(`[UI] Moved ${count} objects to group ${targetGroup}`);
+                    }
+                );
+            }
+        }
+        window.handleChangeGroupMulti = handleChangeGroupMulti;
 
         function handleSaveAsPrefabMulti() {
             console.log("[UI] Save as Prefab Clicked");
@@ -2333,10 +2355,10 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
                         <button class="save-btn text-[11px] py-1.5 px-2 ${!isInGroup ? 'col-span-2' : ''}" style="background: #2196F3;" onclick="handleExtendWithPitch()">Extend with Pitch</button>
                         <button class="save-btn text-[11px] py-1.5 px-2" style="background: #ff4444;" onclick="handleDeleteObject()">🗑️ Delete</button>
                         ${isInGroup ? '<button class="save-btn text-[11px] py-1.5 px-2" style="background: #ff6600;" onclick="handleDeleteGroup()">🗑️ Group</button>' : ''}
-                        <button class="save-btn text-[11px] py-1.5 px-2" style="background: #44aa44;" onclick="handleAddToGroup()">Add to Group</button>
+                        <button class="save-btn text-[11px] py-1.5 px-2" style="background: #44aa44;" onclick="openChangeGroupFromUI()">📁 Change Group</button>
                         <button class="save-btn text-[11px] py-1.5 px-2" style="background: #e67e22;" onclick="handleRemoveFromGroup()">Ungroup</button>
                         ${isInGroup ? `<button class="save-btn text-[11px] py-1.5 px-2 font-bold truncate" style="background: #00d4ff; color: #000;" title="Select Group (${parsed.groupName})" onclick="handleSelectGroup()">🎯 Select Group</button>` : ''}
-                        ${isInGroup ? '<button class="save-btn text-[11px] py-1.5 px-2 col-span-2" style="background: #9b59b6;" onclick="openRenameGroupFromUI()">✏️ Rename Group</button>' : ''}
+                        ${isInGroup ? '<button class="save-btn text-[11px] py-1.5 px-2" style="background: #9b59b6;" onclick="openRenameGroupFromUI()">🏷️ Rename Group</button>' : ''}
                     </div>
                 </div>
 
@@ -3619,6 +3641,32 @@ import { THREE, OrbitControls, TransformControls } from './three-globals.js';
 
         // Expose to window
         window.openRenameGroupFromUI = openRenameGroupFromUI;
+
+        /**
+         * Opens the change group modal from the UI for a single object
+         */
+        function openChangeGroupFromUI() {
+            if (!selectedObject) {
+                if (typeof showNotification === 'function') {
+                    showNotification('Please select an object first', 'error');
+                }
+                return;
+            }
+
+            if (typeof window.showChangeGroupModal === 'function') {
+                window.showChangeGroupModal(
+                    [selectedObject],
+                    sceneryObjects,
+                    function (targetGroup, count) {
+                        console.log(`Changed group successfully for object to "${targetGroup}"`);
+                        if (typeof showProperties === 'function') {
+                            showProperties(selectedObject);
+                        }
+                    }
+                );
+            }
+        }
+        window.openChangeGroupFromUI = openChangeGroupFromUI;
 
         // Initialize on load
         window.addEventListener('load', async () => {
