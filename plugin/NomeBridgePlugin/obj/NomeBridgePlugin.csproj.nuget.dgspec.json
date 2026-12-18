@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\NomeBridgePlugin\\NomeBridgePlugin.csproj": {}
+    "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\NomeBridgePlugin\\NomeBridgePlugin.csproj": {}
   },
   "projects": {
-    "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\NomeBridgePlugin\\NomeBridgePlugin.csproj": {
+    "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\NomeBridgePlugin\\NomeBridgePlugin.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\NomeBridgePlugin\\NomeBridgePlugin.csproj",
+        "projectUniqueName": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\NomeBridgePlugin\\NomeBridgePlugin.csproj",
         "projectName": "NomeBridgePlugin",
-        "projectPath": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\NomeBridgePlugin\\NomeBridgePlugin.csproj",
+        "projectPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\NomeBridgePlugin\\NomeBridgePlugin.csproj",
         "packagesPath": "C:\\Users\\fary2\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\NomeBridgePlugin\\obj\\",
+        "outputPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\NomeBridgePlugin\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\fary2\\AppData\\Roaming\\NuGet\\NuGet.Config",

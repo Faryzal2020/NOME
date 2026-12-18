@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("NomeBridgePlugin")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a562da92cd274eeadf0b50665cd86b397b16f661")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f3260ba174e350f3d1137baabe12d356e48e0fa6")]
 [assembly: System.Reflection.AssemblyProductAttribute("NomeBridgePlugin")]
 [assembly: System.Reflection.AssemblyTitleAttribute("NomeBridgePlugin")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

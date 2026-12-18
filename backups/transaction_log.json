@@ -4,5 +4,29 @@
     "backupPath": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Inferno Standoff as BDF_backup_2026-12-18T10-06-33-047Z.json",
     "changeDescription": "Assign every building within an airbase capture radius to that airbase",
     "fileSize": 243638
+  },
+  {
+    "timestamp": "2026-12-18T11:18:00.660Z",
+    "backupPath": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Inferno_Recipe_Test_backup_2026-12-18T11-18-00-651Z.json",
+    "changeDescription": "Saved via NOME MCP Bridge",
+    "fileSize": 229657
+  },
+  {
+    "timestamp": "2026-12-18T13:05:07.149Z",
+    "backupPath": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Inferno Standoff as BDF_backup_2026-12-18T13-05-07-138Z.json",
+    "changeDescription": "Assign airfield buildings, convert Turowicz to Primeva (3x AA), add Primeva AA defenses, Durgha vertical factory complex, and Karst/Durgha underground hangar objective chains",
+    "fileSize": 229675
+  },
+  {
+    "timestamp": "2026-12-18T13:23:20.274Z",
+    "backupPath": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Inferno Standoff as BDF_backup_2026-12-18T13-23-20-265Z.json",
+    "changeDescription": "Relocate Durgha vertical factory complex off aprons/runway/taxiways (OBB verified) and arrange all 65 Primeva AA units in perpendicular 40m line-abreast formations on open dirt fields",
+    "fileSize": 278859
+  },
+  {
+    "timestamp": "2026-12-18T13:38:27.731Z",
+    "backupPath": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Inferno Standoff as BDF_backup_2026-12-18T13-38-27-722Z.json",
+    "changeDescription": "Add Larix 5x5 C-75 Mercator cargo vehicle factory grid (400s), 10-min SW 10x Hammerhead UCAV AA formation spawn at 5km, 6 Primeva vehicle depots, and 22 Primeva vehicle factories",
+    "fileSize": 278779
   }
 ]

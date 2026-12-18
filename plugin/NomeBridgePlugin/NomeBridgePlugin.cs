@@ -21,15 +21,25 @@ namespace NomeBridgePlugin
     {
         public const string PluginGuid = "com.nome.bridge";
         public const string PluginName = "NOME Bridge Plugin";
-        public const string PluginVersion = "0.2.1";
+        public const string PluginVersion = "0.3.1";
 
         private Harmony _harmony;
         private bool _commandsRegistered;
         private bool _runnerHooked;
         private MissionRunner _hookedRunner;
+        private volatile float _lastMissionTime;
         private readonly object _eventLock = new object();
         private readonly List<BridgeEvent> _events = new List<BridgeEvent>();
         private const int MaxEvents = 500;
+
+        private readonly object _logLock = new object();
+        private readonly List<LogEntry> _logs = new List<LogEntry>();
+        private LogEntry _lastException;
+        private const int MaxLogs = 500;
+        private const int MaxStackTraceChars = 1200;
+        private const int MaxLogsPayloadBytes = 105000;
+
+        private readonly List<CommandMeta> _commandMetadata = new List<CommandMeta>();
 
         private class BridgeEvent
         {
@@ -40,24 +50,90 @@ namespace NomeBridgePlugin
             public string detail;
         }
 
+        private class LogEntry
+        {
+            public string timestamp;
+            public float missionTime;
+            public string level;
+            public string message;
+            public string stackTrace;
+        }
+
+        private class CommandMeta
+        {
+            public string name;
+            public bool readOnly;
+            public string argsHint;
+            public string description;
+        }
+
         private void Awake()
         {
             Logger.LogInfo($"{PluginName} v{PluginVersion} loaded.");
             _harmony = new Harmony(PluginGuid);
             _harmony.PatchAll(typeof(UnitFormationSetShapePatch));
+            Application.logMessageReceivedThreaded += OnLogMessageReceivedThreaded;
             UnitRegistry.onUnitDisabled += OnUnitDisabled;
             TryRegisterCommands();
         }
 
         private void OnDestroy()
         {
+            Application.logMessageReceivedThreaded -= OnLogMessageReceivedThreaded;
             UnitRegistry.onUnitDisabled -= OnUnitDisabled;
             _harmony?.UnpatchSelf();
             UnhookRunner();
         }
 
+        private void OnLogMessageReceivedThreaded(string condition, string stackTrace, LogType type)
+        {
+            if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert)
+                return;
+
+            string level = type == LogType.Exception ? "exception" : (type == LogType.Assert ? "assert" : "error");
+            string trimmedStack = string.IsNullOrEmpty(stackTrace)
+                ? ""
+                : (stackTrace.Length > MaxStackTraceChars ? stackTrace.Substring(0, MaxStackTraceChars) + "...[truncated]" : stackTrace);
+
+            var entry = new LogEntry
+            {
+                timestamp = DateTime.UtcNow.ToString("o"),
+                missionTime = _lastMissionTime,
+                level = level,
+                message = condition ?? "",
+                stackTrace = trimmedStack
+            };
+
+            lock (_logLock)
+            {
+                _logs.Add(entry);
+                if (_logs.Count > MaxLogs)
+                {
+                    _logs.RemoveRange(0, _logs.Count - MaxLogs);
+                }
+                if (type == LogType.Exception || (condition != null && condition.IndexOf("Exception", StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    _lastException = entry;
+                }
+            }
+        }
+
+        private static float SafeGetMissionTime()
+        {
+            if (!MissionManager.IsRunning || MissionManager.i == null) return 0f;
+            try
+            {
+                return MissionManager.i.MissionTime;
+            }
+            catch
+            {
+                return 0f;
+            }
+        }
+
         private void Update()
         {
+            _lastMissionTime = SafeGetMissionTime();
             if (!_commandsRegistered)
             {
                 TryRegisterCommands();
@@ -109,7 +185,7 @@ namespace NomeBridgePlugin
 
         private void AddEvent(string type, string name, string detail)
         {
-            float mTime = MissionManager.i != null ? MissionManager.i.MissionTime : 0f;
+            float mTime = SafeGetMissionTime();
             lock (_eventLock)
             {
                 _events.Add(new BridgeEvent
@@ -127,6 +203,18 @@ namespace NomeBridgePlugin
             }
         }
 
+        private void RegisterCmd(string name, ServerCommandCallback cb, bool readOnly, string argsHint, string description)
+        {
+            DedicatedServerCommands.Register(name, cb);
+            _commandMetadata.Add(new CommandMeta
+            {
+                name = name,
+                readOnly = readOnly,
+                argsHint = argsHint,
+                description = description
+            });
+        }
+
         private void TryRegisterCommands()
         {
             if (!DedicatedServerCommands.Register("nome-ping", HandlePing))
@@ -134,29 +222,41 @@ namespace NomeBridgePlugin
                 return;
             }
 
-            DedicatedServerCommands.Register("nome-export-encyclopedia", HandleExportEncyclopedia);
-            DedicatedServerCommands.Register("nome-get-state", HandleGetState);
-            DedicatedServerCommands.Register("nome-get-events", HandleGetEvents);
-            DedicatedServerCommands.Register("nome-list-units", HandleListUnits);
-            DedicatedServerCommands.Register("nome-spawn-unit", HandleSpawnUnit);
-            DedicatedServerCommands.Register("nome-destroy-unit", HandleDestroyUnit);
-            DedicatedServerCommands.Register("nome-set-timescale", HandleSetTimescale);
-            DedicatedServerCommands.Register("nome-trigger-objective", HandleTriggerObjective);
-            DedicatedServerCommands.Register("nome-trigger-outcome", HandleTriggerOutcome);
-            DedicatedServerCommands.Register("nome-start-mission", HandleStartMission);
-            DedicatedServerCommands.Register("nome-restart-mission", HandleRestartMission);
-            DedicatedServerCommands.Register("nome-list-airbases", HandleListAirbases);
-            DedicatedServerCommands.Register("nome-get-airbase-layout", HandleGetAirbaseLayout);
-            DedicatedServerCommands.Register("nome-list-maps", HandleListMaps);
-            DedicatedServerCommands.Register("nome-sample-terrain", HandleSampleTerrain);
-            DedicatedServerCommands.Register("nome-check-placement", HandleCheckPlacement);
-            DedicatedServerCommands.Register("nome-find-clear-ground", HandleFindClearGround);
-            DedicatedServerCommands.Register("nome-list-roads", HandleListRoads);
-            DedicatedServerCommands.Register("nome-find-nearest-road", HandleFindNearestRoad);
-            DedicatedServerCommands.Register("nome-find-road-path", HandleFindRoadPath);
+            _commandMetadata.Clear();
+            _commandMetadata.Add(new CommandMeta
+            {
+                name = "nome-ping",
+                readOnly = true,
+                argsHint = "",
+                description = "Plugin/mission/unit/encyclopedia health & status"
+            });
+
+            RegisterCmd("nome-export-encyclopedia", HandleExportEncyclopedia, false, "<outputJsonPath>", "Export live Encyclopedia catalog to JSON");
+            RegisterCmd("nome-export-map-airbases", HandleExportMapAirbases, false, "<outputJsonPath>", "Export built-in airbases of loaded map into schemas/maps.json");
+            RegisterCmd("nome-get-state", HandleGetState, true, "", "Mission state, LoadErrors, missionStartStatus, lastException, objectives");
+            RegisterCmd("nome-get-events", HandleGetEvents, true, "[clear]", "Chronological objective and unit runtime event log");
+            RegisterCmd("nome-get-logs", HandleGetLogs, true, "[jsonQuery]", "Captured Unity Error/Exception/Assert ring buffer");
+            RegisterCmd("nome-list-commands", HandleListCommands, true, "", "List all registered NOME bridge commands and readOnly metadata");
+            RegisterCmd("nome-list-units", HandleListUnits, true, "[jsonQuery]", "Query live UnitRegistry units with category/faction/spatial/paging filters");
+            RegisterCmd("nome-spawn-unit", HandleSpawnUnit, false, "<typeJsonKey> <faction> <x> <y> <z> [uniqueName]", "Spawn live unit into running mission");
+            RegisterCmd("nome-destroy-unit", HandleDestroyUnit, false, "<uniqueName>", "Disable/destroy live unit by UniqueName");
+            RegisterCmd("nome-set-timescale", HandleSetTimescale, false, "<0.1..10.0>", "Set Unity Time.timeScale");
+            RegisterCmd("nome-trigger-objective", HandleTriggerObjective, false, "<start|complete|stop> <uniqueName>", "Force-start, complete, or stop a live objective");
+            RegisterCmd("nome-trigger-outcome", HandleTriggerOutcome, false, "<uniqueName>", "Manually trigger a live outcome");
+            RegisterCmd("nome-start-mission", HandleStartMission, false, "", "Invoke MissionManager.StartMission()");
+            RegisterCmd("nome-restart-mission", HandleRestartMission, false, "", "Invoke MissionManager.RestartMission()");
+            RegisterCmd("nome-list-airbases", HandleListAirbases, true, "[faction|*]", "List live Airbase instances including attachedBuildings");
+            RegisterCmd("nome-get-airbase-layout", HandleGetAirbaseLayout, true, "[airbase|*]", "Get live airbase runways, OBBs, taxiways, hangars, buildings");
+            RegisterCmd("nome-list-maps", HandleListMaps, true, "", "List valid MapKeys and loaded map bounds/seaLevel/road counts");
+            RegisterCmd("nome-sample-terrain", HandleSampleTerrain, true, "<jsonPairs>", "Batch sample terrain groundY, slope, water, runway/road flags");
+            RegisterCmd("nome-check-placement", HandleCheckPlacement, true, "<jsonRequest>", "Physics OverlapBox + flatness + exclusion clearance check");
+            RegisterCmd("nome-find-clear-ground", HandleFindClearGround, true, "<jsonRequest>", "Find verified collision-free ground placement coordinates");
+            RegisterCmd("nome-list-roads", HandleListRoads, true, "[jsonQuery]", "Query map roads or naval seaLanes");
+            RegisterCmd("nome-find-nearest-road", HandleFindNearestRoad, true, "<x> <z> [seaLanes]", "Project (x,z) onto nearest road with tangent heading");
+            RegisterCmd("nome-find-road-path", HandleFindRoadPath, true, "<jsonRequest>", "Run RoadPathfinder for waypoints and convoy slots");
 
             _commandsRegistered = true;
-            Logger.LogInfo("Registered 21 NOME bridge commands on ServerRemoteCommands.");
+            Logger.LogInfo($"Registered {_commandMetadata.Count} NOME bridge commands on ServerRemoteCommands.");
         }
 
         private static CommandResponse JsonOk(object payload)
@@ -192,7 +292,7 @@ namespace NomeBridgePlugin
                 pluginVersion = PluginVersion,
                 isRunning = MissionManager.IsRunning,
                 missionName = MissionManager.CurrentMission?.Name,
-                missionTime = MissionManager.i != null ? MissionManager.i.MissionTime : 0f,
+                missionTime = SafeGetMissionTime(),
                 timeScale = Time.timeScale,
                 unitCount = UnitRegistry.allUnits != null ? UnitRegistry.allUnits.Count : 0,
                 encyclopediaLoaded = Encyclopedia.i != null && Encyclopedia.Lookup != null && Encyclopedia.Lookup.Count > 0
@@ -443,15 +543,29 @@ namespace NomeBridgePlugin
                 .ToList();
 
             var loadErrors = mission?.LoadErrors;
+            var missionStartObj = objectives?.AllObjectives?
+                .FirstOrDefault(o => o != null && string.Equals(o.SavedObjective?.UniqueName, "Mission Start", StringComparison.Ordinal));
+            string missionStartStatus = missionStartObj != null ? missionStartObj.Status.ToString() : "Missing";
+
+            LogEntry lastEx;
+            int errLogCount;
+            lock (_logLock)
+            {
+                lastEx = _lastException;
+                errLogCount = _logs.Count;
+            }
 
             return JsonOk(new
             {
                 isRunning = MissionManager.IsRunning,
                 missionName = mission?.Name,
                 jsonVersion = mission?.JsonVersion,
-                missionTime = MissionManager.i != null ? MissionManager.i.MissionTime : 0f,
+                missionTime = SafeGetMissionTime(),
                 timeScale = Time.timeScale,
                 unitCount = UnitRegistry.allUnits != null ? UnitRegistry.allUnits.Count : 0,
+                missionStartStatus,
+                errorLogCount = errLogCount,
+                lastException = lastEx,
                 loadErrors = loadErrors == null ? null : new
                 {
                     errorAndExceptionsCount = loadErrors.ErrorAndExceptionsCount,
@@ -461,6 +575,220 @@ namespace NomeBridgePlugin
                 },
                 activeObjectives = activeNames,
                 allObjectives
+            });
+        });
+
+        private class GetLogsQuery
+        {
+            public int? tail { get; set; }
+            public string level { get; set; }
+            public string pattern { get; set; }
+            public float? sinceMissionTime { get; set; }
+            public bool? clear { get; set; }
+        }
+
+        private CommandResponse HandleGetLogs(IReadOnlyList<string> args)
+        {
+            int tail = 200;
+            string level = null;
+            string pattern = null;
+            float? sinceMissionTime = null;
+            bool clear = false;
+
+            if (args != null && args.Count == 1 && args[0] != null && args[0].TrimStart().StartsWith("{"))
+            {
+                var q = JsonConvert.DeserializeObject<GetLogsQuery>(args[0]);
+                if (q != null)
+                {
+                    if (q.tail.HasValue) tail = Mathf.Clamp(q.tail.Value, 1, MaxLogs);
+                    if (!string.IsNullOrEmpty(q.level) && q.level != "*" && !string.Equals(q.level, "all", StringComparison.OrdinalIgnoreCase))
+                        level = q.level.ToLowerInvariant();
+                    if (!string.IsNullOrEmpty(q.pattern)) pattern = q.pattern;
+                    sinceMissionTime = q.sinceMissionTime;
+                    if (q.clear.HasValue) clear = q.clear.Value;
+                }
+            }
+            else if (args != null && args.Count > 0)
+            {
+                if (int.TryParse(args[0], out int parsedTail)) tail = Mathf.Clamp(parsedTail, 1, MaxLogs);
+                if (args.Count > 1 && !string.IsNullOrEmpty(args[1]) && args[1] != "*") level = args[1].ToLowerInvariant();
+                if (args.Count > 2 && !string.IsNullOrEmpty(args[2]) && args[2] != "*") pattern = args[2];
+            }
+
+            List<LogEntry> snapshot;
+            LogEntry lastEx;
+            int totalCaptured;
+            lock (_logLock)
+            {
+                totalCaptured = _logs.Count;
+                snapshot = new List<LogEntry>(_logs);
+                lastEx = _lastException;
+                if (clear)
+                {
+                    _logs.Clear();
+                    _lastException = null;
+                }
+            }
+
+            var filtered = new List<LogEntry>();
+            foreach (var e in snapshot)
+            {
+                if (sinceMissionTime.HasValue && e.missionTime < sinceMissionTime.Value) continue;
+                if (level != null)
+                {
+                    if (level == "error")
+                    {
+                        if (e.level != "error" && e.level != "exception" && e.level != "assert") continue;
+                    }
+                    else if (!string.Equals(e.level, level, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                }
+                if (pattern != null)
+                {
+                    bool hitMsg = e.message != null && e.message.IndexOf(pattern, StringComparison.OrdinalIgnoreCase) >= 0;
+                    bool hitStack = e.stackTrace != null && e.stackTrace.IndexOf(pattern, StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (!hitMsg && !hitStack) continue;
+                }
+                filtered.Add(e);
+            }
+
+            if (filtered.Count > tail)
+            {
+                filtered = filtered.GetRange(filtered.Count - tail, tail);
+            }
+
+            // Cap serialized payload safely below ServerRemoteCommands' 131,027-byte TCP send buffer
+            bool truncatedBySize = false;
+            var packed = new List<LogEntry>(filtered);
+            while (packed.Count > 1)
+            {
+                var probe = JsonConvert.SerializeObject(new
+                {
+                    totalCaptured,
+                    returned = packed.Count,
+                    truncatedBySize,
+                    lastException = lastEx,
+                    logs = packed
+                });
+                if (Encoding.UTF8.GetByteCount(probe) <= MaxLogsPayloadBytes)
+                    break;
+                packed.RemoveAt(0);
+                truncatedBySize = true;
+            }
+
+            return JsonOk(new
+            {
+                totalCaptured,
+                returned = packed.Count,
+                truncatedBySize,
+                lastException = lastEx,
+                logs = packed
+            });
+        }
+
+        private CommandResponse HandleListCommands(IReadOnlyList<string> args)
+        {
+            return JsonOk(new
+            {
+                pluginVersion = PluginVersion,
+                count = _commandMetadata.Count,
+                commands = _commandMetadata
+            });
+        }
+
+        private CommandResponse HandleExportMapAirbases(IReadOnlyList<string> args) => RunMain(() =>
+        {
+            if (args == null || args.Count < 1 || string.IsNullOrWhiteSpace(args[0]))
+            {
+                return CommandResponse.Create(StatusCode.BadArguments, "Usage: nome-export-map-airbases <outputJsonPath>");
+            }
+            string outPath = args[0];
+            string dir = Path.GetDirectoryName(outPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            var loader = MapLoader.i;
+            var details = loader?.CurrentDetails;
+            string mapKeyPath = details != null && !string.IsNullOrEmpty(details.JsonKey.Path)
+                ? details.JsonKey.Path
+                : (MissionManager.CurrentMission?.MapKey.Path ?? "UnknownMap");
+            string mapName = details?.MapName ?? mapKeyPath;
+
+            var allAirbases = CollectAllAirbases();
+            var builtInOut = new List<object>();
+            foreach (var ab in allAirbases)
+            {
+                if (ab == null || !ab.BuiltIn) continue;
+                string uniqueName = GetAirbaseUniqueName(ab);
+                string displayName = !string.IsNullOrEmpty(ab.SavedAirbase?.DisplayName) ? ab.SavedAirbase.DisplayName : ab.name;
+                var center = GetAirbaseCenter(ab);
+                float radius = ab.GetRadius();
+                if (radius <= 0f && ab.SavedAirbase != null) radius = ab.SavedAirbase.CaptureRange;
+                Building towerBld = ab.MapTower;
+                builtInOut.Add(new
+                {
+                    uniqueName,
+                    displayName,
+                    builtIn = ab.BuiltIn,
+                    captureRange = radius,
+                    center = ToPosObj(center),
+                    tower = towerBld != null ? towerBld.UniqueName : (ab.SavedAirbase?.Tower ?? ""),
+                    runwayCount = ab.runways != null ? ab.runways.Length : 0
+                });
+            }
+
+            Dictionary<string, object> rootObj = null;
+            if (File.Exists(outPath))
+            {
+                try
+                {
+                    rootObj = JsonConvert.DeserializeObject<Dictionary<string, object>>(File.ReadAllText(outPath));
+                }
+                catch
+                {
+                    rootObj = null;
+                }
+            }
+            var mapsDict = new Dictionary<string, object>();
+            if (rootObj != null && rootObj.TryGetValue("maps", out var existingMapsObj) && existingMapsObj != null)
+            {
+                try
+                {
+                    var parsedMaps = JsonConvert.DeserializeObject<Dictionary<string, object>>(existingMapsObj.ToString());
+                    if (parsedMaps != null) mapsDict = parsedMaps;
+                }
+                catch { }
+            }
+
+            mapsDict[mapKeyPath] = new
+            {
+                mapName,
+                mapKey = details != null
+                    ? new { Type = details.JsonKey.Type.ToString(), Path = details.JsonKey.Path }
+                    : new { Type = "GameWorldPrefab", Path = mapKeyPath },
+                alternativeKeys = details?.AlternativeJsonKey ?? Array.Empty<string>(),
+                exportedAt = DateTime.UtcNow.ToString("o"),
+                airbaseCount = builtInOut.Count,
+                airbases = builtInOut
+            };
+
+            var catalog = new
+            {
+                exportedAt = DateTime.UtcNow.ToString("o"),
+                pluginVersion = PluginVersion,
+                maps = mapsDict
+            };
+
+            File.WriteAllText(outPath, JsonConvert.SerializeObject(catalog, Formatting.Indented));
+            return JsonOk(new
+            {
+                ok = true,
+                outputPath = outPath,
+                mapKeyPath,
+                mapName,
+                airbaseCount = builtInOut.Count,
+                totalMapsInCatalog = mapsDict.Count
             });
         });
 
@@ -1193,6 +1521,7 @@ namespace NomeBridgePlugin
             public bool onTaxiwayOrApron;
             public bool onRoad;
             public bool onBridge;
+            public bool isTerrainCollider;
             public string surfaceCollider;
         }
 
@@ -1275,7 +1604,9 @@ namespace NomeBridgePlugin
             out bool onRunway,
             out bool onTaxiwayOrApron,
             out bool onRoad,
-            out bool onBridge)
+            out bool onBridge,
+            float runwayExtraMargin = 20f,
+            float taxiwayMargin = 22f)
         {
             onRunway = false;
             onTaxiwayOrApron = false;
@@ -1301,8 +1632,9 @@ namespace NomeBridgePlugin
                             var ep = r.End.GlobalPosition();
                             float len = Mathf.Sqrt((ep.x - sp.x) * (ep.x - sp.x) + (ep.z - sp.z) * (ep.z - sp.z));
                             float dist = PointToSegmentDistanceXZ(gx, gz, sp.x, sp.z, ep.x, ep.z, out float rawT);
-                            float endMarginT = len > 1f ? 35f / len : 0.05f;
-                            if (rawT >= -endMarginT && rawT <= 1f + endMarginT && dist <= r.GetWidth() * 0.5f + 8f)
+                            float endPad = Mathf.Max(35f, 35f + runwayExtraMargin);
+                            float endMarginT = len > 1f ? endPad / len : 0.05f;
+                            if (rawT >= -endMarginT && rawT <= 1f + endMarginT && dist <= r.GetWidth() * 0.5f + runwayExtraMargin)
                             {
                                 onRunway = true;
                                 break;
@@ -1322,7 +1654,7 @@ namespace NomeBridgePlugin
                                 {
                                     var a = tr.points[i];
                                     var b = tr.points[i + 1];
-                                    if (PointToSegmentDistanceXZ(gx, gz, a.x, a.z, b.x, b.z, out _) <= 18f)
+                                    if (PointToSegmentDistanceXZ(gx, gz, a.x, a.z, b.x, b.z, out _) <= taxiwayMargin)
                                     {
                                         onTaxiwayOrApron = true;
                                         break;
@@ -1375,12 +1707,41 @@ namespace NomeBridgePlugin
             }
         }
 
-        private static GroundSample SampleGroundPoint(float gx, float gz, List<Airbase> airbases, RoadNetwork roadNet)
+        private static bool IsNaturalTerrainCollider(Collider col)
+        {
+            if (col == null) return false;
+            if (col is TerrainCollider) return true;
+            if (col.GetComponentInParent<Airbase>() != null) return false;
+            if (col.GetComponentInParent<Unit>() != null) return false;
+            string n = col.name ?? "";
+            if (n.IndexOf("airbase", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("airport", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("runway", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("taxiway", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("apron", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("tarmac", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("road", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("decal", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("bridge", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                n.IndexOf("concrete", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return false;
+            }
+            return true;
+        }
+
+        private static GroundSample SampleGroundPoint(
+            float gx,
+            float gz,
+            List<Airbase> airbases,
+            RoadNetwork roadNet,
+            float runwayExtraMargin = 20f)
         {
             float seaY = Datum.SeaLevel.y;
             float groundY = seaY - 50f;
             Vector3 normal = Vector3.up;
             bool hitTerrain = false;
+            bool isTerrainCollider = false;
             string surfaceName = null;
 
             // Primary: Nuclear Option's own PathfindingAgent.RaycastTerrain
@@ -1392,6 +1753,7 @@ namespace NomeBridgePlugin
                     groundY = nativeHit.point.ToGlobalPosition().y;
                     normal = nativeHit.normal.sqrMagnitude > 0.001f ? nativeHit.normal.normalized : Vector3.up;
                     hitTerrain = true;
+                    isTerrainCollider = IsNaturalTerrainCollider(nativeHit.collider);
                     surfaceName = nativeHit.collider.name;
                 }
             }
@@ -1429,11 +1791,12 @@ namespace NomeBridgePlugin
                     groundY = gp.y;
                     normal = chosen.Value.normal.sqrMagnitude > 0.001f ? chosen.Value.normal.normalized : Vector3.up;
                     hitTerrain = true;
+                    isTerrainCollider = IsNaturalTerrainCollider(chosen.Value.collider);
                     surfaceName = chosen.Value.collider.name;
                 }
             }
 
-            ClassifyAirbaseAndRoadSurface(gx, gz, airbases, roadNet, out bool onRunway, out bool onTaxiwayOrApron, out bool onRoad, out bool onBridge);
+            ClassifyAirbaseAndRoadSurface(gx, gz, airbases, roadNet, out bool onRunway, out bool onTaxiwayOrApron, out bool onRoad, out bool onBridge, runwayExtraMargin);
             float slopeDeg = Vector3.Angle(normal, Vector3.up);
             bool isUnderwater = !onBridge && (groundY < seaY + 0.05f);
 
@@ -1451,6 +1814,7 @@ namespace NomeBridgePlugin
                 onTaxiwayOrApron = onTaxiwayOrApron,
                 onRoad = onRoad,
                 onBridge = onBridge,
+                isTerrainCollider = isTerrainCollider,
                 surfaceCollider = surfaceName
             };
         }
@@ -1542,6 +1906,7 @@ namespace NomeBridgePlugin
                     onRunwayOrApron = s.onRunway || s.onTaxiwayOrApron,
                     onRoad = s.onRoad,
                     onBridge = s.onBridge,
+                    isTerrainCollider = s.isTerrainCollider,
                     surfaceCollider = s.surfaceCollider
                 });
             }
@@ -1566,6 +1931,8 @@ namespace NomeBridgePlugin
             public bool? allowWater { get; set; }
             public bool? allowRunwayOrApron { get; set; }
             public bool? allowRoads { get; set; }
+            public float? runwayClearance { get; set; }
+            public bool? requireNaturalTerrain { get; set; }
             public List<PointXZDto> points { get; set; }
             public List<float[]> pairs { get; set; }
         }
@@ -1593,9 +1960,11 @@ namespace NomeBridgePlugin
             bool allowRoads,
             List<Airbase> airbases,
             RoadNetwork roadNet,
-            List<Unit> activeUnits)
+            List<Unit> activeUnits,
+            float runwayExtraMargin = 20f,
+            bool requireNaturalTerrain = false)
         {
-            var s = SampleGroundPoint(gx, gz, airbases, roadNet);
+            var s = SampleGroundPoint(gx, gz, airbases, roadNet, runwayExtraMargin);
             var reasons = new List<string>();
             var blockers = new List<object>();
 
@@ -1628,30 +1997,81 @@ namespace NomeBridgePlugin
                 reasons.Add("on_road");
             }
 
-            // 4-corner elevation flatness check against cliffs/drop-offs
+            if (!isNavalUnit && requireNaturalTerrain && !s.isTerrainCollider)
+            {
+                reasons.Add($"not_natural_terrain({s.surfaceCollider ?? "unknown"})");
+            }
+
+            // Full oriented footprint check (4 corners + 4 edge midpoints) for elevation flatness,
+            // runway/taxiway/apron/road clearance, water, and natural terrain surface.
             float maxCornerDeltaY = 0f;
+            bool footprintOnRunway = s.onRunway;
+            bool footprintOnTaxiwayOrApron = s.onTaxiwayOrApron;
+            bool footprintOnRoad = s.onRoad;
+            bool footprintUnderwater = s.isUnderwater;
+            bool footprintAllTerrain = s.isTerrainCollider;
+            string nonTerrainCollider = s.isTerrainCollider ? null : s.surfaceCollider;
+
             if (!isNavalUnit && (halfW >= 1.5f || halfL >= 1.5f))
             {
                 Quaternion rotY = Quaternion.Euler(0f, yawDeg, 0f);
-                Vector3[] corners =
+                Vector3[] perimeter =
                 {
                     rotY * new Vector3(-halfW, 0f, -halfL),
                     rotY * new Vector3(halfW, 0f, -halfL),
                     rotY * new Vector3(-halfW, 0f, halfL),
-                    rotY * new Vector3(halfW, 0f, halfL)
+                    rotY * new Vector3(halfW, 0f, halfL),
+                    rotY * new Vector3(0f, 0f, -halfL),
+                    rotY * new Vector3(0f, 0f, halfL),
+                    rotY * new Vector3(-halfW, 0f, 0f),
+                    rotY * new Vector3(halfW, 0f, 0f)
                 };
-                foreach (var c in corners)
+                foreach (var c in perimeter)
                 {
-                    var cs = SampleGroundPoint(gx + c.x, gz + c.z, null, null);
+                    var cs = SampleGroundPoint(gx + c.x, gz + c.z, airbases, roadNet, runwayExtraMargin);
                     float dy = Mathf.Abs(cs.groundY - s.groundY);
                     if (dy > maxCornerDeltaY) maxCornerDeltaY = dy;
+                    if (cs.onRunway) footprintOnRunway = true;
+                    if (cs.onTaxiwayOrApron) footprintOnTaxiwayOrApron = true;
+                    if (cs.onRoad) footprintOnRoad = true;
+                    if (cs.isUnderwater) footprintUnderwater = true;
+                    if (!cs.isTerrainCollider)
+                    {
+                        footprintAllTerrain = false;
+                        if (nonTerrainCollider == null) nonTerrainCollider = cs.surfaceCollider;
+                    }
                 }
                 float maxAllowedDelta = Mathf.Max(2.5f, Mathf.Max(halfW, halfL) * 0.8f * Mathf.Tan(maxSlopeDeg * Mathf.Deg2Rad) + 1.5f);
                 if (maxCornerDeltaY > maxAllowedDelta)
                 {
                     reasons.Add($"uneven_ground_delta({maxCornerDeltaY:F1}m)");
                 }
+                if (!allowWater && footprintUnderwater && !s.isUnderwater)
+                {
+                    reasons.Add("footprint_over_water");
+                }
+                if (!allowRunwayOrApron && footprintOnRunway && !s.onRunway)
+                {
+                    reasons.Add("footprint_on_runway");
+                }
+                if (!allowRunwayOrApron && footprintOnTaxiwayOrApron && !s.onTaxiwayOrApron)
+                {
+                    reasons.Add("footprint_on_taxiway_or_apron");
+                }
+                if (!allowRoads && footprintOnRoad && !s.onRoad)
+                {
+                    reasons.Add("footprint_on_road");
+                }
+                if (requireNaturalTerrain && !footprintAllTerrain && s.isTerrainCollider)
+                {
+                    reasons.Add($"footprint_not_natural_terrain({nonTerrainCollider ?? "unknown"})");
+                }
             }
+
+            s.onRunway = footprintOnRunway;
+            s.onTaxiwayOrApron = footprintOnTaxiwayOrApron;
+            s.onRoad = footprintOnRoad;
+            s.isTerrainCollider = footprintAllTerrain;
 
             // Physics OverlapBox clearance check (raised 0.75m above groundY to avoid ground surface false-hits)
             float baseElev = isNavalUnit ? Mathf.Max(s.seaLevelY, s.groundY) : s.groundY;
@@ -1798,6 +2218,8 @@ namespace NomeBridgePlugin
             bool allowWater = req.allowWater ?? isNaval;
             bool allowRunwayOrApron = req.allowRunwayOrApron ?? false;
             bool allowRoads = req.allowRoads ?? true;
+            float runwayClearance = req.runwayClearance ?? 20f;
+            bool requireNaturalTerrain = req.requireNaturalTerrain ?? false;
 
             Physics.SyncTransforms();
             var airbases = CollectAllAirbases();
@@ -1814,7 +2236,8 @@ namespace NomeBridgePlugin
                     halfW, halfH, halfL,
                     yawDeg, maxSlopeDeg,
                     isNaval, allowWater, allowRunwayOrApron, allowRoads,
-                    airbases, roadNet, activeUnits
+                    airbases, roadNet, activeUnits,
+                    runwayClearance, requireNaturalTerrain
                 );
                 if (ev.valid) validCount++;
                 results.Add(new
@@ -1827,6 +2250,8 @@ namespace NomeBridgePlugin
                     slopeDeg = Mathf.Round(ev.ground.slopeDeg * 100f) / 100f,
                     maxCornerDeltaY = Mathf.Round(ev.maxCornerDeltaY * 100f) / 100f,
                     isUnderwater = ev.ground.isUnderwater,
+                    isTerrainCollider = ev.ground.isTerrainCollider,
+                    surfaceCollider = ev.ground.surfaceCollider,
                     onRunwayOrApron = ev.ground.onRunway || ev.ground.onTaxiwayOrApron,
                     onRoad = ev.ground.onRoad,
                     reasons = ev.reasons,
@@ -1858,6 +2283,9 @@ namespace NomeBridgePlugin
             public bool? avoidRoads { get; set; }
             public string typeJsonKey { get; set; }
             public float? radius { get; set; }
+            public float? yawDeg { get; set; }
+            public float? runwayClearance { get; set; }
+            public bool? requireNaturalTerrain { get; set; }
             public int? seed { get; set; }
         }
 
@@ -1912,14 +2340,18 @@ namespace NomeBridgePlugin
             int targetCount = Mathf.Clamp(req.count ?? 4, 1, 64);
             float minR = Mathf.Max(0f, req.minRadius ?? 180f);
             float maxR = Mathf.Max(minR + 20f, req.maxRadius ?? 1000f);
-            float minSpacing = Mathf.Max(5f, req.minSpacing ?? 45f);
-            float minSpacingSq = minSpacing * minSpacing;
             float maxSlopeDeg = req.maxSlopeDeg ?? 15f;
             bool avoidRunways = req.avoidRunways ?? true;
             bool avoidRoads = req.avoidRoads ?? true;
+            float yawDeg = req.yawDeg ?? 0f;
+            float runwayClearance = req.runwayClearance ?? 20f;
+            bool requireNaturalTerrain = req.requireNaturalTerrain ?? false;
             int seed = req.seed ?? 1337;
 
             ResolveFootprint(req.typeJsonKey, req.radius, null, null, null, out float halfW, out float halfH, out float halfL, out bool isNaval);
+            float footprintDiameter = 2f * Mathf.Sqrt(halfW * halfW + halfL * halfL) + 4f;
+            float minSpacing = Mathf.Max(Mathf.Max(5f, req.minSpacing ?? 45f), footprintDiameter);
+            float minSpacingSq = minSpacing * minSpacing;
 
             var acceptedCoords = new List<Vector2>();
             var acceptedOut = new List<object>();
@@ -1953,9 +2385,10 @@ namespace NomeBridgePlugin
                 var ev = EvaluatePlacementAt(
                     candX, candZ,
                     halfW, halfH, halfL,
-                    0f, maxSlopeDeg,
+                    yawDeg, maxSlopeDeg,
                     isNaval, isNaval, !avoidRunways, !avoidRoads,
-                    airbases, roadNet, activeUnits
+                    airbases, roadNet, activeUnits,
+                    runwayClearance, requireNaturalTerrain
                 );
                 if (!ev.valid) continue;
 

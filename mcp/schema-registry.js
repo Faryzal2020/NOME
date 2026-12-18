@@ -3,6 +3,17 @@ const path = require('path');
 
 const DEFAULT_SCHEMAS_DIR = path.resolve(__dirname, '..', 'schemas');
 
+const CATEGORY_TO_SCHEMA_TYPE = {
+    aircraft: 'SavedAircraft',
+    vehicles: 'SavedVehicle',
+    ships: 'SavedShip',
+    buildings: 'SavedBuilding',
+    scenery: 'SavedScenery',
+    containers: 'SavedContainer',
+    missiles: 'SavedMissile',
+    pilots: 'SavedPilot'
+};
+
 class SchemaRegistry {
     constructor(schemasDir = DEFAULT_SCHEMAS_DIR) {
         this.schemasDir = schemasDir;
@@ -11,6 +22,7 @@ class SchemaRegistry {
         this.objectivesSchema = null;
         this.outcomesSchema = null;
         this.encyclopedia = null;
+        this.mapsCatalog = null;
         this.loaded = false;
     }
 
@@ -34,6 +46,14 @@ class SchemaRegistry {
         if (fs.existsSync(encPath)) {
             this.encyclopedia = JSON.parse(fs.readFileSync(encPath, 'utf8'));
         }
+        const mapsPath = path.join(this.schemasDir, 'maps.json');
+        if (fs.existsSync(mapsPath)) {
+            try {
+                this.mapsCatalog = JSON.parse(fs.readFileSync(mapsPath, 'utf8'));
+            } catch {
+                this.mapsCatalog = null;
+            }
+        }
         this.loaded = true;
         return this;
     }
@@ -44,6 +64,40 @@ class SchemaRegistry {
             this.encyclopedia = JSON.parse(fs.readFileSync(encPath, 'utf8'));
         }
         return this.encyclopedia;
+    }
+
+    reloadMapsCatalog() {
+        const mapsPath = path.join(this.schemasDir, 'maps.json');
+        if (fs.existsSync(mapsPath)) {
+            this.mapsCatalog = JSON.parse(fs.readFileSync(mapsPath, 'utf8'));
+        } else {
+            this.mapsCatalog = null;
+        }
+        return this.mapsCatalog;
+    }
+
+    /**
+     * Return built-in map airbases from schemas/maps.json for a given MapKey.Path (or alternative key).
+     * Returns null if maps.json has no entry for that map.
+     */
+    getMapAirbases(mapKeyPath) {
+        this.load();
+        if (!this.mapsCatalog || !mapKeyPath) return null;
+        const maps = this.mapsCatalog.maps;
+        if (!maps || typeof maps !== 'object') return null;
+        if (maps[mapKeyPath] && Array.isArray(maps[mapKeyPath].airbases)) {
+            return maps[mapKeyPath].airbases;
+        }
+        const lower = String(mapKeyPath).toLowerCase();
+        for (const [key, entry] of Object.entries(maps)) {
+            if (!entry || !Array.isArray(entry.airbases)) continue;
+            if (key.toLowerCase() === lower) return entry.airbases;
+            if (entry.mapName && entry.mapName.toLowerCase() === lower) return entry.airbases;
+            if (Array.isArray(entry.alternativeKeys) && entry.alternativeKeys.some((k) => String(k).toLowerCase() === lower)) {
+                return entry.airbases;
+            }
+        }
+        return null;
     }
 
     inferEntityCategory(typeJsonKey) {
@@ -398,6 +452,64 @@ class SchemaRegistry {
     }
 
     /**
+     * Validate a V6 Saved* mission object (SavedAircraft, SavedBuilding, SavedAirbase, SavedUnitGroup,
+     * MissionSettings, MissionEnvironment, MissionFaction, etc.) against mission-schema.json.
+     */
+    validateMissionType(typeName, obj, label = null) {
+        this.load();
+        const issues = [];
+        const tag = label || typeName;
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+            return [{ severity: 'error', message: `${tag} must be an object.` }];
+        }
+        const schema = this.getMissionTypeSchema(typeName);
+        if (!schema || !Array.isArray(schema.fields)) {
+            return [{ severity: 'error', message: `Unknown mission schema type "${typeName}".` }];
+        }
+
+        const fieldMap = new Map(schema.fields.map((f) => [f.name, f]));
+        const enumsDict = this.missionSchema.referencedEnums || {};
+        for (const key of Object.keys(obj)) {
+            if (!fieldMap.has(key)) {
+                if (key.startsWith('_')) {
+                    issues.push({
+                        severity: 'warning',
+                        message: `${tag} (${typeName}) has editor metadata field "${key}" (ignored by game deserializer).`
+                    });
+                } else {
+                    issues.push({
+                        severity: 'error',
+                        message: `${tag} (${typeName}) has unknown field "${key}". Valid fields: ${schema.fields.map((f) => f.name).join(', ')}.`
+                    });
+                }
+                continue;
+            }
+            const fieldDef = fieldMap.get(key);
+            this._validateFieldValue(obj[key], fieldDef.typeInfo, `${tag}.${key}`, enumsDict, issues);
+        }
+        return issues;
+    }
+
+    /**
+     * Validate a V6 entity object belonging to one of the 8 ENTITY_CATEGORIES.
+     */
+    validateEntity(category, entity) {
+        const typeName = CATEGORY_TO_SCHEMA_TYPE[category];
+        if (!typeName) {
+            return [{ severity: 'error', message: `Unknown entity category "${category}".` }];
+        }
+        const label = `Entity "${entity?.UniqueName || '(unnamed)'}" (${category})`;
+        const issues = this.validateMissionType(typeName, entity, label);
+        if (!entity || !entity.UniqueName || typeof entity.UniqueName !== 'string') {
+            issues.unshift({
+                severity: 'error',
+                message: `${label} is missing a non-empty string "UniqueName".`
+            });
+        }
+        return issues;
+    }
+
+    /**
      * Validate a V6 objective object against objectives-schema.json
      */
     validateObjective(obj) {
@@ -601,4 +713,4 @@ class SchemaRegistry {
     }
 }
 
-module.exports = { SchemaRegistry, DEFAULT_SCHEMAS_DIR };
+module.exports = { SchemaRegistry, DEFAULT_SCHEMAS_DIR, CATEGORY_TO_SCHEMA_TYPE };

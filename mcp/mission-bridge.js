@@ -123,12 +123,13 @@ class MissionBridge {
     constructor(options = {}) {
         this.schemaRegistry = options.schemaRegistry || new SchemaRegistry();
         this.backupDir = options.backupDir || path.resolve(__dirname, '..', 'backups');
-        this.backupManager = new BackupManager(this.backupDir);
+        this.backupManager = options.backupManager || new BackupManager(this.backupDir);
         this.defaultMissionsDir = options.defaultMissionsDir || DEFAULT_MISSIONS_DIR;
 
         this.missionPath = null;
         this.missionName = null;
         this.mission = null;
+        this.loadedSnapshot = null;
         this.dirty = false;
         this.indexes = null;
         this.prefabDir = options.prefabDir || path.resolve(__dirname, '..', 'prefab');
@@ -213,6 +214,7 @@ class MissionBridge {
         this.missionPath = resolved;
         this.missionName = path.basename(resolved, '.json');
         this.mission = parsed;
+        this.loadedSnapshot = JSON.parse(JSON.stringify(parsed));
         this.dirty = false;
         this._rebuildIndexes();
 
@@ -256,6 +258,7 @@ class MissionBridge {
             ],
             outcomes: []
         };
+        this.loadedSnapshot = JSON.parse(JSON.stringify(this.mission));
         this.dirty = true;
         this._rebuildIndexes();
         return { name, ...this.getMissionSummary() };
@@ -571,6 +574,14 @@ class MissionBridge {
                     refs.push({ holderKind: 'airbase', holderName: ab.UniqueName, field: 'Tower' });
                 }
             }
+            for (const ms of Array.isArray(this.mission.missiles) ? this.mission.missiles : []) {
+                if (ms.targetUnitName === uniqueName) {
+                    refs.push({ holderKind: 'entity', category: 'missiles', holderName: ms.UniqueName, field: 'targetUnitName' });
+                }
+                if (ms.guidingUnit === uniqueName) {
+                    refs.push({ holderKind: 'entity', category: 'missiles', holderName: ms.UniqueName, field: 'guidingUnit' });
+                }
+            }
         } else if (kind === 'objective') {
             for (const obj of objectives) {
                 if (obj.Type === 'CompleteOtherObjective' && Array.isArray(obj.targetObjectives) && obj.targetObjectives.includes(uniqueName)) {
@@ -580,6 +591,13 @@ class MissionBridge {
             for (const out of outcomes) {
                 if ((out.Type === 'StartObjective' || out.Type === 'StopOrCompleteObjective') && Array.isArray(out.objectivesToStart) && out.objectivesToStart.includes(uniqueName)) {
                     refs.push({ holderKind: 'outcome', holderName: out.UniqueName, field: 'objectivesToStart' });
+                }
+            }
+            for (const cat of ['vehicles', 'ships']) {
+                for (const u of Array.isArray(this.mission[cat]) ? this.mission[cat] : []) {
+                    if (Array.isArray(u.waypoints) && u.waypoints.some((wp) => wp && wp.objective === uniqueName)) {
+                        refs.push({ holderKind: 'entity', category: cat, holderName: u.UniqueName, field: 'waypoints[].objective' });
+                    }
                 }
             }
         } else if (kind === 'outcome') {
@@ -617,8 +635,30 @@ class MissionBridge {
                     refs.push({ holderKind: 'outcome', holderName: out.UniqueName, field: 'airbase' });
                 }
             }
+            for (const bld of Array.isArray(this.mission.buildings) ? this.mission.buildings : []) {
+                if (bld && bld.Airbase === uniqueName) {
+                    refs.push({ holderKind: 'entity', category: 'buildings', holderName: bld.UniqueName, field: 'Airbase' });
+                }
+            }
         }
         return refs;
+    }
+
+    /**
+     * Collect all valid airbase UniqueNames for the loaded mission:
+     * mission.airbases[] union built-in map airbases from schemas/maps.json (when available).
+     */
+    _getKnownAirbaseSet() {
+        const known = new Set(this.indexes?.airbasesByName ? this.indexes.airbasesByName.keys() : []);
+        const mapPath = this.mission?.MapKey?.Path || null;
+        const mapAirbases = mapPath ? this.schemaRegistry.getMapAirbases(mapPath) : null;
+        if (Array.isArray(mapAirbases)) {
+            for (const ab of mapAirbases) {
+                if (ab && ab.uniqueName) known.add(ab.uniqueName);
+                if (ab && ab.displayName) known.add(ab.displayName);
+            }
+        }
+        return { known, hasMapCatalog: Array.isArray(mapAirbases) };
     }
 
     /**
@@ -707,6 +747,18 @@ class MissionBridge {
                     }
                 }
             }
+            if (obj.Type === 'CaptureAirbase' && Array.isArray(obj.targetAirbases)) {
+                const { known: knownAirbases } = this._getKnownAirbaseSet();
+                for (const abName of obj.targetAirbases) {
+                    if (abName && !knownAirbases.has(abName)) {
+                        issues.push({
+                            severity: 'error',
+                            category: 'reference',
+                            message: `Objective "${obj.UniqueName}" (CaptureAirbase.targetAirbases) references unknown airbase "${abName}".`
+                        });
+                    }
+                }
+            }
         }
 
         // 3. Validate every outcome (schema + references)
@@ -751,6 +803,39 @@ class MissionBridge {
                     }
                 }
             }
+            if (out.Type === 'ModifyAirbase' && out.airbase) {
+                const { known: knownAirbases } = this._getKnownAirbaseSet();
+                if (!knownAirbases.has(out.airbase)) {
+                    issues.push({
+                        severity: 'error',
+                        category: 'reference',
+                        message: `Outcome "${out.UniqueName}" (ModifyAirbase.airbase) references unknown airbase "${out.airbase}".`
+                    });
+                }
+            }
+            if (out.Type === 'ModifyUnitGroupSavedOutcome') {
+                if (out.groupName && !this.indexes.unitGroupsByName.has(out.groupName)) {
+                    issues.push({
+                        severity: 'error',
+                        category: 'reference',
+                        message: `Outcome "${out.UniqueName}" (ModifyUnitGroupSavedOutcome.groupName) references missing unitGroup "${out.groupName}".`
+                    });
+                }
+                if (out.groupLeader && out.groupLeader.Value && !this.indexes.entitiesByName.has(out.groupLeader.Value)) {
+                    issues.push({
+                        severity: 'error',
+                        category: 'reference',
+                        message: `Outcome "${out.UniqueName}" (ModifyUnitGroupSavedOutcome.groupLeader.Value) references missing unit "${out.groupLeader.Value}".`
+                    });
+                }
+            }
+            if (out.Type === 'ModifyUnit' && out.group && out.group.Value && !this.indexes.unitGroupsByName.has(out.group.Value)) {
+                issues.push({
+                    severity: 'error',
+                    category: 'reference',
+                    message: `Outcome "${out.UniqueName}" (ModifyUnit.group.Value) references missing unitGroup "${out.group.Value}".`
+                });
+            }
         }
 
         // 4. UnitGroup leader, member groupUniqueName, & Airbase tower checks
@@ -780,6 +865,45 @@ class MissionBridge {
                     category: 'reference',
                     message: `Airbase "${ab.UniqueName}" references missing custom Tower building "${ab.Tower}".`
                 });
+            }
+        }
+        const { known: knownAirbases } = this._getKnownAirbaseSet();
+        for (const bld of Array.isArray(this.mission.buildings) ? this.mission.buildings : []) {
+            if (bld && bld.Airbase && !knownAirbases.has(bld.Airbase)) {
+                issues.push({
+                    severity: 'error',
+                    category: 'reference',
+                    message: `Building "${bld.UniqueName}" references unknown Airbase "${bld.Airbase}".`
+                });
+            }
+        }
+        for (const ms of Array.isArray(this.mission.missiles) ? this.mission.missiles : []) {
+            if (ms && ms.targetUnitName && !this.indexes.entitiesByName.has(ms.targetUnitName)) {
+                issues.push({
+                    severity: 'error',
+                    category: 'reference',
+                    message: `Missile "${ms.UniqueName}" references missing targetUnitName "${ms.targetUnitName}".`
+                });
+            }
+            if (ms && ms.guidingUnit && !this.indexes.entitiesByName.has(ms.guidingUnit)) {
+                issues.push({
+                    severity: 'error',
+                    category: 'reference',
+                    message: `Missile "${ms.UniqueName}" references missing guidingUnit "${ms.guidingUnit}".`
+                });
+            }
+        }
+        for (const cat of ['vehicles', 'ships']) {
+            for (const u of Array.isArray(this.mission[cat]) ? this.mission[cat] : []) {
+                for (const wp of Array.isArray(u.waypoints) ? u.waypoints : []) {
+                    if (wp && wp.objective && wp.objective !== 'Unit Spawn' && !this.indexes.objectivesByName.has(wp.objective)) {
+                        issues.push({
+                            severity: 'warning',
+                            category: 'reference',
+                            message: `Entity "${u.UniqueName}" (${cat}) waypoint references unknown objective "${wp.objective}".`
+                        });
+                    }
+                }
             }
         }
 
@@ -1587,6 +1711,11 @@ class MissionBridge {
                     out.airbase = '';
                 }
             }
+            for (const bld of this.mission.buildings || []) {
+                if (bld && bld.Airbase === uniqueName) {
+                    bld.Airbase = null;
+                }
+            }
         }
 
         this.mission.airbases = this.mission.airbases.filter((a) => a.UniqueName !== uniqueName);
@@ -2231,6 +2360,13 @@ class MissionBridge {
                     out.objectivesToStart = out.objectivesToStart.filter((n) => n !== uniqueName);
                 }
             }
+            for (const cat of ['vehicles', 'ships']) {
+                for (const u of this.mission[cat] || []) {
+                    for (const wp of u.waypoints || []) {
+                        if (wp && wp.objective === uniqueName) wp.objective = '';
+                    }
+                }
+            }
         }
         this.mission.objectives = this.mission.objectives.filter((o) => o.UniqueName !== uniqueName);
         this.dirty = true;
@@ -2390,6 +2526,16 @@ class MissionBridge {
                     updatedRefs.push(`airbase:${ab.UniqueName}.Tower`);
                 }
             }
+            for (const ms of this.mission.missiles || []) {
+                if (ms.targetUnitName === oldName) {
+                    ms.targetUnitName = newName;
+                    updatedRefs.push(`entity:${ms.UniqueName}.targetUnitName`);
+                }
+                if (ms.guidingUnit === oldName) {
+                    ms.guidingUnit = newName;
+                    updatedRefs.push(`entity:${ms.UniqueName}.guidingUnit`);
+                }
+            }
         } else if (kind === 'objective') {
             const obj = this.indexes.objectivesByName.get(oldName);
             if (!obj) throw new Error(`Objective "${oldName}" not found.`);
@@ -2410,6 +2556,16 @@ class MissionBridge {
                         if (n === oldName) { updatedRefs.push(`outcome:${out.UniqueName}.objectivesToStart`); return newName; }
                         return n;
                     });
+                }
+            }
+            for (const cat of ['vehicles', 'ships']) {
+                for (const u of this.mission[cat] || []) {
+                    for (const wp of u.waypoints || []) {
+                        if (wp && wp.objective === oldName) {
+                            wp.objective = newName;
+                            updatedRefs.push(`entity:${u.UniqueName}.waypoints[].objective`);
+                        }
+                    }
                 }
             }
         } else if (kind === 'outcome') {
@@ -2475,6 +2631,12 @@ class MissionBridge {
                     updatedRefs.push(`outcome:${out.UniqueName}.airbase`);
                 }
             }
+            for (const bld of this.mission.buildings || []) {
+                if (bld && bld.Airbase === oldName) {
+                    bld.Airbase = newName;
+                    updatedRefs.push(`entity:${bld.UniqueName}.Airbase`);
+                }
+            }
         } else {
             throw new Error('kind must be one of: entity, objective, outcome, unitGroup, airbase.');
         }
@@ -2485,12 +2647,16 @@ class MissionBridge {
     }
 
     /**
-     * Validate, backup existing file (if present), atomically write the mission JSON to disk,
-     * and sync sibling meta.json + objective-graph.layout.json.
+     * Validate, optionally preview diff (dryRun), backup existing file (if present),
+     * atomically write the mission JSON to disk, and sync sibling meta.json + objective-graph.layout.json.
      */
     async saveMission({
         targetPath,
         description = 'Saved via NOME MCP Bridge',
+        dryRun = false,
+        maxChanges,
+        allowBulk = false,
+        diffAgainst = 'loaded',
         allowErrors = false,
         syncMeta = true,
         syncLayout = true,
@@ -2498,16 +2664,48 @@ class MissionBridge {
     } = {}) {
         this._ensureV6Writable();
         const destPath = targetPath ? path.resolve(targetPath) : this.missionPath;
-        if (!destPath) {
+        if (!destPath && !dryRun) {
             throw new Error('No targetPath provided and current mission has no missionPath. Provide targetPath.');
         }
 
+        const { diffMission } = require('./patch-engine');
+        const diffRes = diffMission(this, { diffAgainst });
         const validation = this.validateMission();
+
+        const effectiveMaxChanges = maxChanges !== undefined ? maxChanges : (this.missionPath ? 100 : null);
+        const totalNodeChanges = diffRes.diff.totalChanges;
+        if (typeof effectiveMaxChanges === 'number' && effectiveMaxChanges > 0 && totalNodeChanges > effectiveMaxChanges && !allowBulk && !dryRun) {
+            return {
+                dryRun: false,
+                saved: false,
+                blockedByMaxChanges: true,
+                message: `Refusing to save ${totalNodeChanges} change(s) exceeding maxChanges=${effectiveMaxChanges}. Review diff with dryRun=true or pass allowBulk=true.`,
+                diff: diffRes.diff,
+                validation: validation.summary
+            };
+        }
+
+        if (dryRun) {
+            return {
+                dryRun: true,
+                saved: false,
+                path: destPath || null,
+                baseline: diffRes.baseline,
+                wouldBlockByValidation: !validation.valid && !allowErrors,
+                wouldBlockByMaxChanges: typeof effectiveMaxChanges === 'number' && effectiveMaxChanges > 0 && totalNodeChanges > effectiveMaxChanges && !allowBulk,
+                diff: diffRes.diff,
+                validation: validation.summary,
+                validationIssues: validation.issues
+            };
+        }
+
         if (!validation.valid && !allowErrors) {
             return {
+                dryRun: false,
                 saved: false,
                 blockedByValidation: true,
                 message: `Refusing to save mission with ${validation.summary.critical} critical and ${validation.summary.errors} error issue(s). Fix them first or pass allowErrors=true.`,
+                diff: diffRes.diff,
                 validation
             };
         }
@@ -2527,6 +2725,7 @@ class MissionBridge {
         this.missionPath = destPath;
         const fileBaseName = path.basename(destPath, '.json');
         this.missionName = fileBaseName;
+        this.loadedSnapshot = JSON.parse(JSON.stringify(this.mission));
         this.dirty = false;
 
         let metaPath = null;
@@ -2555,11 +2754,14 @@ class MissionBridge {
         }
 
         return {
+            dryRun: false,
             saved: true,
             path: destPath,
             metaPath,
             layoutPath,
             backup: backupResult,
+            diff: diffRes.diff,
+            validation: validation.summary,
             validationSummary: validation.summary
         };
     }
@@ -2912,6 +3114,10 @@ class MissionBridge {
         }
         for (const ab of this.mission.airbases || []) {
             if (ab.Tower === uniqueName) ab.Tower = '';
+        }
+        for (const ms of this.mission.missiles || []) {
+            if (ms.targetUnitName === uniqueName) ms.targetUnitName = '';
+            if (ms.guidingUnit === uniqueName) ms.guidingUnit = '';
         }
     }
 }

@@ -6,6 +6,7 @@ const { spawn } = require('child_process');
 
 const DEFAULT_GAME_EXE = 'e:\\SteamLibrary\\steamapps\\common\\Nuclear Option\\NuclearOption.exe';
 const DEFAULT_REMOTE_PORT = 7779;
+const MAX_REMOTE_REQUEST_BYTES = 2048;
 
 const STATUS_CODES = {
     2000: 'Success',
@@ -32,6 +33,14 @@ function sendRemoteCommand({ host = '127.0.0.1', port = DEFAULT_REMOTE_PORT, nam
     return new Promise((resolve, reject) => {
         const payload = JSON.stringify({ name, arguments: args });
         const payloadBuf = Buffer.from(payload, 'utf8');
+        if (4 + payloadBuf.length > MAX_REMOTE_REQUEST_BYTES) {
+            return reject(
+                new Error(
+                    `Remote command "${name}" request frame (${4 + payloadBuf.length} bytes) exceeds Nuclear Option's ` +
+                    `${MAX_REMOTE_REQUEST_BYTES}-byte ServerRemoteCommands receive buffer.`
+                )
+            );
+        }
         const frame = Buffer.allocUnsafe(4 + payloadBuf.length);
         frame.writeInt32LE(payloadBuf.length, 0);
         payloadBuf.copy(frame, 4);
@@ -221,7 +230,7 @@ class HeadlessServerController {
         return text.length > maxChars ? text.slice(-maxChars) : text;
     }
 
-    async stop({ cleanupTemp = false } = {}) {
+    async stop({ cleanupTemp = false, keepLogs = false, logsDir = null } = {}) {
         if (this.proc) {
             const p = this.proc;
             this.proc = null;
@@ -241,9 +250,22 @@ class HeadlessServerController {
                 setTimeout(finish, 5000);
             });
         }
+        let savedLogPath = null;
+        if (keepLogs && this.logPath && fs.existsSync(this.logPath)) {
+            try {
+                const targetDir = logsDir ? path.resolve(logsDir) : path.resolve(__dirname, '..', 'logs');
+                fs.mkdirSync(targetDir, { recursive: true });
+                const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+                savedLogPath = path.join(targetDir, `headless-${stamp}.log`);
+                fs.copyFileSync(this.logPath, savedLogPath);
+            } catch {
+                savedLogPath = null;
+            }
+        }
         if (cleanupTemp && this.tempDir && fs.existsSync(this.tempDir)) {
             fs.rmSync(this.tempDir, { recursive: true, force: true });
         }
+        return { savedLogPath };
     }
 }
 
@@ -377,5 +399,6 @@ module.exports = {
     upgradeMissionToV6,
     STATUS_CODES,
     DEFAULT_GAME_EXE,
-    DEFAULT_REMOTE_PORT
+    DEFAULT_REMOTE_PORT,
+    MAX_REMOTE_REQUEST_BYTES
 };

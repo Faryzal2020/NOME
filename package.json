@@ -7,6 +7,7 @@
     "build": "vite build",
     "server": "node server.js",
     "mcp": "node mcp/server.js",
+    "mcp:http": "node mcp/http-server.js",
     "start": "npm run build && npm run server",
     "dev": "concurrently \"vite build --watch\" \"nodemon server.js\""
   },

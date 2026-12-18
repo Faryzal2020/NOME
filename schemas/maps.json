@@ -1,0 +1,346 @@
+{
+  "exportedAt": "2026-12-18T11:19:39.2168521Z",
+  "pluginVersion": "0.3.0",
+  "maps": {
+    "Heartland": {
+      "mapName": "Heartland",
+      "mapKey": {
+        "Type": "GameWorldPrefab",
+        "Path": "Heartland"
+      },
+      "alternativeKeys": [
+        "Terrain1"
+      ],
+      "exportedAt": "2026-12-18T11:19:39.2168521Z",
+      "airbaseCount": 8,
+      "airbases": [
+        {
+          "uniqueName": "Agrapol Airbase",
+          "displayName": "Agrapol Airbase",
+          "builtIn": true,
+          "captureRange": 1463.0,
+          "center": {
+            "x": -1178.0,
+            "y": 140.0,
+            "z": -26941.0
+          },
+          "tower": "<MAP_UNIT>++controlTower1_2",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Dustbowl Highway Strip",
+          "displayName": "Dustbowl Highway Strip",
+          "builtIn": true,
+          "captureRange": 746.0,
+          "center": {
+            "x": 13326.0,
+            "y": 146.12,
+            "z": -7450.0
+          },
+          "tower": "",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "K92 Highway Strip",
+          "displayName": "K92 Highway Strip",
+          "builtIn": true,
+          "captureRange": 746.0,
+          "center": {
+            "x": 18756.0,
+            "y": 136.160034,
+            "z": 12406.0
+          },
+          "tower": "",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Maris Airport",
+          "displayName": "Maris Airport",
+          "builtIn": true,
+          "captureRange": 1473.0,
+          "center": {
+            "x": 13042.0,
+            "y": 135.430054,
+            "z": 19565.0
+          },
+          "tower": "<MAP_UNIT>++controlTower1_1",
+          "runwayCount": 2
+        },
+        {
+          "uniqueName": "North Boscali Airbase",
+          "displayName": "North Boscali Airbase",
+          "builtIn": true,
+          "captureRange": 1561.0,
+          "center": {
+            "x": -18632.0,
+            "y": 138.76001,
+            "z": 32049.0
+          },
+          "tower": "<MAP_UNIT>++controlTower1",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Sandrift Airbase",
+          "displayName": "Sandrift Airbase",
+          "builtIn": true,
+          "captureRange": 975.0,
+          "center": {
+            "x": 27807.9238,
+            "y": 135.426025,
+            "z": -18907.1738
+          },
+          "tower": "<MAP_UNIT>++controlTower1_3",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "South Boscali General Aviation",
+          "displayName": "South Boscali General Aviation",
+          "builtIn": true,
+          "captureRange": 900.0,
+          "center": {
+            "x": -9895.2,
+            "y": 136.599976,
+            "z": -6309.6
+          },
+          "tower": "",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Vigil Cay Naval Airbase",
+          "displayName": "Vigil Cay Naval Airbase",
+          "builtIn": true,
+          "captureRange": 1332.0,
+          "center": {
+            "x": -33994.5,
+            "y": 18.4000244,
+            "z": -12111.0
+          },
+          "tower": "<MAP_UNIT>++controlTower1_4",
+          "runwayCount": 1
+        }
+      ]
+    },
+    "Inland": {
+      "mapName": "Inverno",
+      "mapKey": {
+        "Type": "GameWorldPrefab",
+        "Path": "Inland"
+      },
+      "alternativeKeys": [
+        "Terrain_inland1"
+      ],
+      "exportedAt": "2026-12-18T11:18:21.013134Z",
+      "airbaseCount": 16,
+      "airbases": [
+        {
+          "uniqueName": "Airbase1",
+          "displayName": "Baftan Airbase",
+          "builtIn": true,
+          "captureRange": 1500.0,
+          "center": {
+            "x": -11267.0,
+            "y": 583.5,
+            "z": -30358.0
+          },
+          "tower": "",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Airbase10",
+          "displayName": "Turowicz Spaceport",
+          "builtIn": true,
+          "captureRange": 2500.0,
+          "center": {
+            "x": -52089.0,
+            "y": 697.9,
+            "z": -64254.0
+          },
+          "tower": "<MAP_UNIT>++controlTower1_6",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Airbase11",
+          "displayName": "Lahar Airbase",
+          "builtIn": true,
+          "captureRange": 2000.0,
+          "center": {
+            "x": 57441.0,
+            "y": 512.0,
+            "z": 63596.0
+          },
+          "tower": "",
+          "runwayCount": 2
+        },
+        {
+          "uniqueName": "Airbase12",
+          "displayName": "Larix Airbase",
+          "builtIn": true,
+          "captureRange": 1300.0,
+          "center": {
+            "x": -36117.0,
+            "y": 112.0,
+            "z": 62250.0
+          },
+          "tower": "<MAP_UNIT>++controlTower1_7",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Airbase13",
+          "displayName": "Olis Airbase",
+          "builtIn": true,
+          "captureRange": 800.0,
+          "center": {
+            "x": 49574.0,
+            "y": 385.24,
+            "z": 2830.0
+          },
+          "tower": "",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Airbase2",
+          "displayName": "Karst Airbase",
+          "builtIn": true,
+          "captureRange": 1250.0,
+          "center": {
+            "x": -37870.8,
+            "y": 337.7,
+            "z": 17986.0
+          },
+          "tower": "",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Airbase3",
+          "displayName": "Red Belt Airstrip",
+          "builtIn": true,
+          "captureRange": 1000.0,
+          "center": {
+            "x": -29634.0,
+            "y": 1355.0,
+            "z": -27806.0
+          },
+          "tower": "",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Airbase4",
+          "displayName": "Kuria Airbase",
+          "builtIn": true,
+          "captureRange": 2000.0,
+          "center": {
+            "x": 66087.0,
+            "y": 548.2,
+            "z": -22457.0
+          },
+          "tower": "<MAP_UNIT>++controlTower1_4",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Airbase5",
+          "displayName": "Durgha Mountain Complex",
+          "builtIn": true,
+          "captureRange": 1500.0,
+          "center": {
+            "x": 40392.0,
+            "y": 1085.0,
+            "z": -66836.0
+          },
+          "tower": "",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Airbase6",
+          "displayName": "Murani Airbase",
+          "builtIn": true,
+          "captureRange": 1500.0,
+          "center": {
+            "x": -48724.0,
+            "y": 1683.0,
+            "z": 5622.0
+          },
+          "tower": "",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Airbase7",
+          "displayName": "Badlands Airbase",
+          "builtIn": true,
+          "captureRange": 1200.0,
+          "center": {
+            "x": 15374.0,
+            "y": 849.7,
+            "z": -15775.0
+          },
+          "tower": "",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Airbase8",
+          "displayName": "Tyrzo Airbase",
+          "builtIn": true,
+          "captureRange": 1500.0,
+          "center": {
+            "x": -3029.0,
+            "y": 1251.1,
+            "z": 6879.0
+          },
+          "tower": "",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Airbase9",
+          "displayName": "Bayer Airbase",
+          "builtIn": true,
+          "captureRange": 1000.0,
+          "center": {
+            "x": 23083.0,
+            "y": 341.8,
+            "z": 11047.0
+          },
+          "tower": "",
+          "runwayCount": 1
+        },
+        {
+          "uniqueName": "Airport1",
+          "displayName": "Pathara Airport",
+          "builtIn": true,
+          "captureRange": 1500.0,
+          "center": {
+            "x": 50994.0,
+            "y": 601.5,
+            "z": -51544.0
+          },
+          "tower": "<MAP_UNIT>++controlTower1",
+          "runwayCount": 2
+        },
+        {
+          "uniqueName": "Airport2",
+          "displayName": "Borealis International Airport",
+          "builtIn": true,
+          "captureRange": 2500.0,
+          "center": {
+            "x": -15673.0,
+            "y": 99.0,
+            "z": 50629.0
+          },
+          "tower": "",
+          "runwayCount": 2
+        },
+        {
+          "uniqueName": "Airport3",
+          "displayName": "Kramenka Airport",
+          "builtIn": true,
+          "captureRange": 2000.0,
+          "center": {
+            "x": 2853.0,
+            "y": 634.8,
+            "z": -50393.0
+          },
+          "tower": "<MAP_UNIT>++controlTower1_5",
+          "runwayCount": 2
+        }
+      ]
+    }
+  }
+}

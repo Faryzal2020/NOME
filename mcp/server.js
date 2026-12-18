@@ -7,16 +7,36 @@ const { SchemaRegistry, DEFAULT_SCHEMAS_DIR } = require('./schema-registry');
 const { MissionBridge, ENTITY_CATEGORIES } = require('./mission-bridge');
 const { HeadlessServerController, upgradeMissionToV6 } = require('./remote-commands-client');
 const { parseTacviewSummary } = require('./tacview-helper');
+const { executeQuery, evaluateAssertion } = require('./query-engine');
+const { applyPatch, applyOps, diffMission } = require('./patch-engine');
+const {
+    BRIDGE_COMMANDS,
+    executeLiveQuery,
+    callBridgeCommand,
+    getLiveLogs
+} = require('./live-query');
 
-const schemaRegistry = new SchemaRegistry();
-const bridge = new MissionBridge({ schemaRegistry });
-let headlessCtrl = null;
+function resolveIncludeAliases(explicitOption, argv = process.argv, env = process.env) {
+    if (typeof explicitOption === 'boolean') return explicitOption;
+    if (Array.isArray(argv) && argv.includes('--no-aliases')) return false;
+    const rawEnv = String(env?.NOME_MCP_ALIASES || '').trim().toLowerCase();
+    if (rawEnv === 'off' || rawEnv === 'false' || rawEnv === '0' || rawEnv === 'canonical') {
+        return false;
+    }
+    return true;
+}
+
+function createMcpServer(options = {}) {
+const schemaRegistry = options.schemaRegistry || new SchemaRegistry();
+const bridge = options.bridge || new MissionBridge({ schemaRegistry });
+const includeAliases = resolveIncludeAliases(options.includeAliases);
+const headlessRef = options.headlessRef || { current: null };
 
 async function ensureHeadlessRunning() {
-    if (!headlessCtrl || !headlessCtrl.proc) {
+    if (!headlessRef.current || !headlessRef.current.proc) {
         throw new Error('No headless Nuclear Option instance is running. Call no_start_instance (or no_test_mission) first.');
     }
-    return headlessCtrl;
+    return headlessRef.current;
 }
 
 function resolveMissionStartOptions({ missionPath, missionName, missionGroup }) {
@@ -76,10 +96,25 @@ async function sampleLiveTerrainChunked(ctrl, points, chunkSize = 25) {
     return { count: allSamples.length, seaLevelY, samples: allSamples };
 }
 
-const server = new McpServer({
-    name: 'nome-mission-bridge',
-    version: '2.0.0'
-});
+const SERVER_INSTRUCTIONS = [
+    'NOME Mission Authoring Discipline (Layer 3 Rules):',
+    '1. Defensive ground units MUST always set holdPosition: true and waypoints: [].',
+    '2. Ground units placed within an airfield range MUST be named <AirfieldName>_<GroundUnitName>_<Number> (e.g. KarstAirbase_RadarSAM1_1).',
+    '3. Objective chains ("when A completes, enable B") MUST be wired as Objective A -> StartObjective outcome (plus ModifyAirbase outcome if changing capturable/faction) -> Objective B, with only Objective A started at Mission Start.',
+    '4. Defensive ground units on an airfield should be placed in a line-abreast formation on an open natural-terrain dirt field, facing perpendicular to the airfield runway heading with ~40m side-by-side spacing, batch-verified with no_check_placement (requireNaturalTerrain: true, allowRunwayOrApron: false, allowRoads: false).',
+    '5. Large buildings (e.g. factory_tall, factory_large) near airfields MUST be verified with no_check_placement using exact yawDeg, runwayClearance >= 45, and requireNaturalTerrain: true so no footprint corner/edge overlaps runways, taxiways, or aprons.',
+    '6. Every building inside an airfield capture zone (including <MAP_UNIT>++ overrides) MUST have its Airbase field assigned to that airfield.'
+].join('\n');
+
+const server = new McpServer(
+    {
+        name: 'nome-mission-bridge',
+        version: '3.0.0'
+    },
+    {
+        instructions: SERVER_INSTRUCTIONS
+    }
+);
 
 function ok(data) {
     return {
@@ -106,9 +141,271 @@ function wrap(fn) {
     };
 }
 
+function registerAlias(name, replacementHint, def, handler) {
+    if (!includeAliases) return;
+    server.registerTool(
+        name,
+        {
+            ...def,
+            description: `[DEPRECATED — prefer ${replacementHint}] ${def.description}`
+        },
+        handler
+    );
+}
+
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 const MUTATE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
+
+// ==================== LAYER 1: OFFLINE DOCUMENT PRIMITIVES (PHASE 6) ====================
+
+const QUERY_INPUT_SCHEMA = {
+    path: z.string().describe('Dot/bracket path over mission JSON (e.g., "buildings[*]", "entities[*]", "airbases[*]", "objectives[*].Outcomes", "missionSettings", "factions[*].startingBalance")'),
+    where: z.record(z.string(), z.any()).optional().describe('Predicate filter supporting bare equality, $eq/$ne, $in/$nin, $regex/$notRegex, $exists, $null, $gt/$gte/$lt/$lte, $and/$or/$not, and XZ spatial $within/$withinAny'),
+    project: z.union([z.array(z.string()), z.record(z.string(), z.any())]).optional().describe('Optional projection: field array or object map with computed $distanceXZ/$count/$first/$concat. Omit for lossless full nodes.'),
+    sort: z.array(z.union([z.string(), z.object({ field: z.string(), direction: z.enum(['asc', 'desc']).optional() })])).optional().describe('Multi-key sort specification (supports computed projected fields)'),
+    limit: z.number().int().min(1).max(1000).optional().describe('Max items to return (default 100, max 1000)'),
+    offset: z.number().int().min(0).optional().describe('Pagination offset (default 0)'),
+    includeReferences: z.boolean().optional().describe('Attach incoming referencedBy links on matched objects (default false)')
+};
+
+server.registerTool(
+    'nome_query',
+    {
+        title: 'Query Loaded Mission Document (Layer 1 Primitive)',
+        description: 'Lossless generic query over any path in the loaded V6 mission document (including virtual entities[*] across all 8 categories) with operator filtering, XZ spatial predicates (excluding <MAP_UNIT> (0,0,0) with positionUnknown reporting), computed projections ($distanceXZ, $count, $first, $concat), multi-key sorting, and pagination.',
+        inputSchema: QUERY_INPUT_SCHEMA,
+        annotations: READ_ONLY
+    },
+    wrap((args) => {
+        bridge._ensureLoaded();
+        return executeQuery(bridge.mission, args, {
+            offlineMission: true,
+            supportVirtualEntities: true,
+            findReferences: (kind, name) => bridge.findReferencesTo(kind, name)
+        });
+    })
+);
+
+server.registerTool(
+    'nome_patch',
+    {
+        title: 'Patch Selected Mission Nodes (Layer 1 Primitive)',
+        description: 'Apply a field merge, replace, or unset patch to every node matching a selector path + where predicate with dryRun diffs, maxChanges safety limit (default 100), V6 normalizers (yawDeg/SavedMount), schema validation, and reference integrity checks.',
+        inputSchema: {
+            selector: z.object({
+                path: z.string().describe('Target path (e.g., "buildings[*]", "entities[*]", "airbases[*]", "missionSettings")'),
+                where: z.record(z.string(), z.any()).optional().describe('Optional filter predicate')
+            }).describe('Nodes to patch'),
+            patch: z.record(z.string(), z.any()).describe('Field map to merge/replace/unset'),
+            mode: z.enum(['merge', 'replace', 'unset']).optional().describe('Patch mode (default "merge")'),
+            dryRun: z.boolean().optional().describe('Preview field-level diffs and validation without mutating the mission (default false)'),
+            maxChanges: z.number().int().min(1).max(10000).optional().describe('Safety cap on modified nodes (default 100)'),
+            allowBulk: z.boolean().optional().describe('Allow modifying more than maxChanges nodes (default false)'),
+            allowInvalidRefs: z.boolean().optional().describe('Allow patches that introduce dangling references (default false)')
+        },
+        annotations: MUTATE
+    },
+    wrap((args) => applyPatch(bridge, args))
+);
+
+server.registerTool(
+    'nome_ops',
+    {
+        title: 'Run Atomic Multi-Op Mission Transaction (Layer 1 Primitive)',
+        description: 'Execute an ordered batch of patch, insert, delete (reference-guarded unless removeReferences=true), and rename (cascade=true) operations atomically on a deep clone with dryRun preview, maxChanges guard, and full rollback on any failure.',
+        inputSchema: {
+            ops: z.array(z.record(z.string(), z.any())).min(1).describe('Ordered array of { op: "patch"|"insert"|"delete"|"rename", ... } operations'),
+            atomic: z.boolean().optional().describe('All-or-nothing rollback on any failure (default true)'),
+            dryRun: z.boolean().optional().describe('Preview transaction diff and validation without mutating (default false)'),
+            maxChanges: z.number().int().min(1).max(10000).optional().describe('Safety cap on total changed nodes (default 100)'),
+            allowBulk: z.boolean().optional().describe('Allow exceeding maxChanges (default false)'),
+            allowInvalidRefs: z.boolean().optional().describe('Allow dangling references (default false)')
+        },
+        annotations: MUTATE
+    },
+    wrap((args) => applyOps(bridge, args))
+);
+
+server.registerTool(
+    'nome_diff',
+    {
+        title: 'Diff Loaded Mission Against Baseline (Layer 1 Primitive)',
+        description: 'Compute a deterministic field-level diff of the loaded mission against the last loaded/saved snapshot ("loaded"), the file on disk ("file"), or an explicit baselinePath without writing anything.',
+        inputSchema: {
+            baselinePath: z.string().optional().describe('Optional explicit baseline mission JSON path'),
+            diffAgainst: z.string().optional().describe('"loaded" (default), "file", or an explicit file path')
+        },
+        annotations: READ_ONLY
+    },
+    wrap((args) => diffMission(bridge, args))
+);
+
+server.registerTool(
+    'nome_assert',
+    {
+        title: 'Evaluate Predicate Assertions Against Mission or Live Query (Layer 1 Primitive)',
+        description: 'Run a generic query against the loaded mission (source="mission") or live headless runtime (source="live") and assert count, every, some, none, containsAll, or equals predicates.',
+        inputSchema: {
+            source: z.enum(['mission', 'live']).optional().describe('Query source: "mission" (default) or "live"'),
+            query: z.object(QUERY_INPUT_SCHEMA).describe('Query selector to evaluate'),
+            expect: z.object({
+                count: z.union([z.number().int().min(0), z.record(z.string(), z.any())]).optional(),
+                every: z.record(z.string(), z.any()).optional(),
+                some: z.record(z.string(), z.any()).optional(),
+                none: z.record(z.string(), z.any()).optional(),
+                containsAll: z.array(z.any()).optional(),
+                equals: z.any().optional()
+            }).describe('Expected assertion predicates')
+        },
+        annotations: READ_ONLY
+    },
+    wrap(async ({ source = 'mission', query, expect }) => {
+        if (source === 'live') {
+            const ctrl = await ensureHeadlessRunning();
+            const qRes = await executeLiveQuery(ctrl, query);
+            return evaluateAssertion(qRes, expect, { offlineMission: false });
+        }
+        bridge._ensureLoaded();
+        const qRes = executeQuery(bridge.mission, query, {
+            offlineMission: true,
+            supportVirtualEntities: true,
+            findReferences: (kind, name) => bridge.findReferencesTo(kind, name)
+        });
+        return evaluateAssertion(qRes, expect, { offlineMission: true });
+    })
+);
+
+// ==================== LAYER 1: LIVE WORLD PRIMITIVES & DIAGNOSTICS (PHASE 6) ====================
+
+server.registerTool(
+    'no_query',
+    {
+        title: 'Query Live Headless World State (Layer 1 Primitive)',
+        description: 'Apply the Layer 1 query grammar (where, project, $distanceXZ, sort, limit, offset) over live runtime paths: state, units[*] (auto-paged across 1000+ units), airbases[*], objectives[*], events[*], logs[*], maps[*], or roads[*].',
+        inputSchema: {
+            path: z.string().describe('Live path: state, units[*], airbases[*], objectives[*], events[*], logs[*], maps[*], roads[*]'),
+            where: z.record(z.string(), z.any()).optional().describe('Predicate filter (spatial $within/$withinAny operate on position)'),
+            project: z.union([z.array(z.string()), z.record(z.string(), z.any())]).optional().describe('Optional field array or computed object projection'),
+            sort: z.array(z.union([z.string(), z.object({ field: z.string(), direction: z.enum(['asc', 'desc']).optional() })])).optional(),
+            limit: z.number().int().min(1).max(1000).optional().describe('Max items (default 100, max 1000)'),
+            offset: z.number().int().min(0).optional().describe('Pagination offset (default 0)')
+        },
+        annotations: READ_ONLY
+    },
+    wrap(async (args) => {
+        const ctrl = await ensureHeadlessRunning();
+        return executeLiveQuery(ctrl, args);
+    })
+);
+
+server.registerTool(
+    'no_assert',
+    {
+        title: 'Evaluate Predicate Assertions Against Live World (Layer 1 Primitive)',
+        description: 'Run a live no_query selector and assert count, every, some, none, containsAll, or equals predicates (live counterpart to nome_assert).',
+        inputSchema: {
+            query: z.object({
+                path: z.string(),
+                where: z.record(z.string(), z.any()).optional(),
+                project: z.union([z.array(z.string()), z.record(z.string(), z.any())]).optional(),
+                sort: z.array(z.union([z.string(), z.object({ field: z.string(), direction: z.enum(['asc', 'desc']).optional() })])).optional(),
+                limit: z.number().int().min(1).max(1000).optional(),
+                offset: z.number().int().min(0).optional()
+            }).describe('Live query selector'),
+            expect: z.object({
+                count: z.union([z.number().int().min(0), z.record(z.string(), z.any())]).optional(),
+                every: z.record(z.string(), z.any()).optional(),
+                some: z.record(z.string(), z.any()).optional(),
+                none: z.record(z.string(), z.any()).optional(),
+                containsAll: z.array(z.any()).optional(),
+                equals: z.any().optional()
+            }).describe('Expected assertion predicates')
+        },
+        annotations: READ_ONLY
+    },
+    wrap(async ({ query, expect }) => {
+        const ctrl = await ensureHeadlessRunning();
+        const qRes = await executeLiveQuery(ctrl, query);
+        return evaluateAssertion(qRes, expect, { offlineMission: false });
+    })
+);
+
+server.registerTool(
+    'no_bridge_commands',
+    {
+        title: 'List Available Bridge Remote Commands (Layer 1 Primitive)',
+        description: 'List all allowlisted Nuclear Option ServerRemoteCommands (built-in + NomeBridgePlugin) with readOnly flags and argument hints; includes live plugin metadata when a headless instance is running.',
+        inputSchema: {},
+        annotations: READ_ONLY
+    },
+    wrap(async () => {
+        let liveCommands = null;
+        let pluginVersion = null;
+        if (headlessRef.current && headlessRef.current.proc) {
+            try {
+                const res = await headlessRef.current.command('nome-list-commands', [], 5000);
+                if (res.ok && res.body) {
+                    liveCommands = res.body.commands || null;
+                    pluginVersion = res.body.pluginVersion || null;
+                }
+            } catch {
+                // fallback to static allowlist
+            }
+        }
+        return {
+            count: BRIDGE_COMMANDS.length,
+            headlessRunning: !!(headlessRef.current && headlessRef.current.proc),
+            pluginVersion,
+            commands: BRIDGE_COMMANDS,
+            livePluginCommands: liveCommands
+        };
+    })
+);
+
+server.registerTool(
+    'no_call',
+    {
+        title: 'Invoke Generic Allowlisted Bridge Command (Layer 1 Primitive)',
+        description: 'Call any allowlisted Nuclear Option built-in or NomeBridgePlugin TCP command directly (e.g., nome-start-mission, nome-export-map-airbases, get-mission-time). Read-only commands are permitted by default; mutating commands require allowMutate=true. Enforces 2048-byte request frame limit.',
+        inputSchema: {
+            command: z.string().describe('Registered command name (see no_bridge_commands)'),
+            args: z.array(z.any()).optional().describe('Command arguments array (objects are JSON-stringified)'),
+            allowMutate: z.boolean().optional().describe('Required to execute mutating commands (default false)'),
+            timeoutMs: z.number().int().min(500).max(60000).optional().describe('TCP timeout in ms (default 10000)')
+        },
+        annotations: MUTATE
+    },
+    wrap(async (args) => {
+        const ctrl = await ensureHeadlessRunning();
+        const res = await callBridgeCommand(ctrl, args);
+        if (args.command === 'nome-export-map-airbases') {
+            schemaRegistry.reloadMapsCatalog();
+        } else if (args.command === 'nome-export-encyclopedia') {
+            schemaRegistry.reloadEncyclopedia();
+        }
+        return res;
+    })
+);
+
+server.registerTool(
+    'no_logs',
+    {
+        title: 'Get Live Unity Engine Error Logs & Headless Log Tail (Layer 1 Diagnostics)',
+        description: 'Retrieve Error/Exception/Assert entries captured via Application.logMessageReceivedThreaded in NomeBridgePlugin v0.3.0 merged with the current headless server.log file tail.',
+        inputSchema: {
+            tail: z.number().int().min(1).max(500).optional().describe('Max entries/lines to return (default 200)'),
+            level: z.enum(['error', 'exception', 'assert', 'all']).optional().describe('Minimum/target log level filter (default "error")'),
+            pattern: z.string().optional().describe('Case-insensitive substring/regex pattern filter'),
+            sinceMissionTime: z.number().optional().describe('Only include plugin entries at or after this missionTime (seconds)')
+        },
+        annotations: READ_ONLY
+    },
+    wrap(async (args) => {
+        const ctrl = await ensureHeadlessRunning();
+        return getLiveLogs(ctrl, args);
+    })
+);
 
 // ==================== SCHEMA & CATALOG TOOLS ====================
 
@@ -272,8 +569,9 @@ server.registerTool(
     wrap(() => bridge.getMissionSummary())
 );
 
-server.registerTool(
+registerAlias(
     'nome_search_entities',
+    'nome_query',
     {
         title: 'Search Mission Entities',
         description: 'Search and paginate entities across categories without dumping raw JSON. Supports filtering by category, faction, unit type, UniqueName regex, and 3D spatial radius.',
@@ -292,8 +590,9 @@ server.registerTool(
     wrap((args) => bridge.searchEntities(args))
 );
 
-server.registerTool(
+registerAlias(
     'nome_get_entity',
+    'nome_query (with includeReferences=true)',
     {
         title: 'Get Entity Details & References',
         description: 'Retrieve the full JSON of a single entity by UniqueName, plus every objective, outcome, unitGroup, and airbase that references it.',
@@ -309,8 +608,9 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAlias(
     'nome_get_objective_graph',
+    'nome_query',
     {
         title: 'Get Objective-Outcome Graph',
         description: 'Get a compact summary of all objectives and outcomes, their wiring, entry objectives, and orphaned outcomes.',
@@ -320,8 +620,9 @@ server.registerTool(
     wrap(() => bridge.getObjectiveGraph())
 );
 
-server.registerTool(
+registerAlias(
     'nome_get_objective',
+    'nome_query (path="objectives[*]", includeReferences=true)',
     {
         title: 'Get Objective Details',
         description: 'Get full JSON of one objective by UniqueName, plus every objective/outcome that references it.',
@@ -337,8 +638,9 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAlias(
     'nome_get_outcome',
+    'nome_query (path="outcomes[*]", includeReferences=true)',
     {
         title: 'Get Outcome Details',
         description: 'Get full JSON of one outcome by UniqueName, plus every objective that triggers it.',
@@ -392,8 +694,9 @@ server.registerTool(
 
 // ==================== SAFE MUTATION TOOLS (V6) ====================
 
-server.registerTool(
+registerAlias(
     'nome_upsert_entity',
+    'nome_patch / nome_ops',
     {
         title: 'Create or Update Entity',
         description: 'Create or update an entity in a V6 mission category. Accepts optional yawDeg/pitchDeg/rollDeg helper fields (automatically converted to Unity Quaternion rotation) and normalizes savedLoadout.Selected entries.',
@@ -406,8 +709,9 @@ server.registerTool(
     wrap(({ category, entity }) => bridge.upsertEntity(category, entity))
 );
 
-server.registerTool(
+registerAlias(
     'nome_delete_entity',
+    'nome_ops (op="delete")',
     {
         title: 'Delete Entity Safely',
         description: 'Delete an entity by UniqueName. By default blocks deletion if any objective, outcome, unitGroup, or airbase references it; set removeReferences=true to clean them up automatically.',
@@ -420,8 +724,9 @@ server.registerTool(
     wrap(({ uniqueName, removeReferences }) => bridge.deleteEntity(uniqueName, { removeReferences }))
 );
 
-server.registerTool(
+registerAlias(
     'nome_upsert_objective',
+    'nome_patch / nome_ops',
     {
         title: 'Create or Update Objective (Validated)',
         description: 'Create or update a V6 objective. Strictly validates Type discriminator, field names, types, enums against objectives-schema.json, and checks that referenced units/outcomes/objectives exist.',
@@ -434,8 +739,9 @@ server.registerTool(
     wrap(({ objective, allowUnresolvedRefs }) => bridge.upsertObjective(objective, { allowUnresolvedRefs }))
 );
 
-server.registerTool(
+registerAlias(
     'nome_delete_objective',
+    'nome_ops (op="delete")',
     {
         title: 'Delete Objective Safely',
         description: 'Delete an objective by UniqueName. Blocks if referenced by StartObjective/StopOrCompleteObjective/CompleteOtherObjective unless removeReferences=true.',
@@ -448,8 +754,9 @@ server.registerTool(
     wrap(({ uniqueName, removeReferences }) => bridge.deleteObjective(uniqueName, { removeReferences }))
 );
 
-server.registerTool(
+registerAlias(
     'nome_upsert_outcome',
+    'nome_patch / nome_ops',
     {
         title: 'Create or Update Outcome (Validated)',
         description: 'Create or update a V6 outcome. Strictly validates Type discriminator, field names, types, enums against outcomes-schema.json, and checks that referenced units/groups/objectives exist.',
@@ -462,8 +769,9 @@ server.registerTool(
     wrap(({ outcome, allowUnresolvedRefs }) => bridge.upsertOutcome(outcome, { allowUnresolvedRefs }))
 );
 
-server.registerTool(
+registerAlias(
     'nome_delete_outcome',
+    'nome_ops (op="delete")',
     {
         title: 'Delete Outcome Safely',
         description: 'Delete an outcome by UniqueName. Blocks if assigned to any objective unless removeReferences=true.',
@@ -476,8 +784,9 @@ server.registerTool(
     wrap(({ uniqueName, removeReferences }) => bridge.deleteOutcome(uniqueName, { removeReferences }))
 );
 
-server.registerTool(
+registerAlias(
     'nome_link_objective_outcome',
+    'nome_patch / nome_ops',
     {
         title: 'Link or Unlink Objective and Outcome',
         description: 'Attach or detach an outcome UniqueName on an objective. Verifies both exist before linking.',
@@ -491,8 +800,9 @@ server.registerTool(
     wrap(({ objectiveName, outcomeName, unlink }) => bridge.linkObjectiveOutcome(objectiveName, outcomeName, unlink))
 );
 
-server.registerTool(
+registerAlias(
     'nome_assign_units',
+    'nome_patch / nome_ops',
     {
         title: 'Bulk Assign Units to Objective or Outcome',
         description: 'Add, remove, or replace unit UniqueNames on a DestroyUnits/SpotUnit objective or SpawnUnit/RemoveUnit/RevealUnit/ModifyUnit/ModifyFactory outcome. Verifies every unit exists.',
@@ -507,8 +817,9 @@ server.registerTool(
     wrap((args) => bridge.assignUnits(args))
 );
 
-server.registerTool(
+registerAlias(
     'nome_rename_cascading',
+    'nome_ops (op="rename", cascade=true)',
     {
         title: 'Cascading Rename (Zero Broken Links)',
         description: 'Rename an entity, objective, outcome, unitGroup, or airbase and automatically update EVERY reference to it across the entire mission.',
@@ -525,11 +836,15 @@ server.registerTool(
 server.registerTool(
     'nome_save_mission',
     {
-        title: 'Validate, Backup, and Save Mission',
-        description: 'Validates the mission (blocks saving if critical or error issues exist unless allowErrors=true), creates an automatic backup via BackupManager, atomically writes the JSON file, and syncs sibling meta.json + objective-graph.layout.json.',
+        title: 'Validate, Diff, Backup, and Save Mission',
+        description: 'Validates the mission (blocks saving if critical/error issues exist unless allowErrors=true), computes a deterministic field-level diff (supports dryRun=true preview and maxChanges guard), creates an automatic backup via BackupManager, atomically writes the JSON file, and syncs sibling meta.json + objective-graph.layout.json.',
         inputSchema: {
             targetPath: z.string().optional().describe('Optional path to save to (defaults to currently loaded missionPath)'),
             description: z.string().optional().describe('Backup transaction log description'),
+            dryRun: z.boolean().optional().describe('Preview deterministic diff and validation without writing to disk (default false)'),
+            maxChanges: z.number().int().min(1).max(10000).optional().describe('Safety cap on total diff changes for existing missions (default 100)'),
+            allowBulk: z.boolean().optional().describe('Allow saving more than maxChanges changes (default false)'),
+            diffAgainst: z.string().optional().describe('Diff baseline: "loaded" (default), "file", or explicit baseline file path'),
             allowErrors: z.boolean().optional().describe('Force save even if validation errors exist (default false)'),
             syncMeta: z.boolean().optional().describe('Automatically create/sync sibling meta.json (default true)'),
             syncLayout: z.boolean().optional().describe('Automatically create sibling objective-graph.layout.json if missing (default true)'),
@@ -542,8 +857,9 @@ server.registerTool(
 
 // ==================== PHASE 5.1: COMPLETE MISSION AUTHORING TOOLS ====================
 
-server.registerTool(
+registerAlias(
     'nome_upsert_entities',
+    'nome_patch / nome_ops',
     {
         title: 'Batch Create or Update Entities',
         description: 'Atomically create or update multiple entities across categories in one call. Supports yawDeg/pitchDeg/rollDeg orientation helpers and SavedMount normalization on every item.',
@@ -598,8 +914,9 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAlias(
     'nome_list_airbases',
+    'nome_query (path="airbases[*]")',
     {
         title: 'List Mission-Configured Airbases (Static JSON)',
         description: 'List all SavedAirbase overrides/custom airbases configured in the loaded mission JSON (ID, DisplayName, faction, capture settings, Tower, runway counts).',
@@ -612,8 +929,9 @@ server.registerTool(
     wrap((args) => bridge.listAirbases(args))
 );
 
-server.registerTool(
+registerAlias(
     'nome_get_airbase',
+    'nome_query (path="airbases[*]", includeReferences=true)',
     {
         title: 'Get Mission Airbase Details',
         description: 'Get the full SavedAirbase JSON entry from mission.airbases by UniqueName plus any CaptureAirbase/ModifyAirbase references.',
@@ -629,8 +947,9 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAlias(
     'nome_upsert_airbase',
+    'nome_patch / nome_ops',
     {
         title: 'Create or Override Mission Airbase',
         description: 'Create or update a SavedAirbase entry in mission.airbases (e.g., override a map airbase faction, Disabled, Capturable, CaptureDefense, CaptureRange, DisplayName, or custom Tower).',
@@ -642,8 +961,9 @@ server.registerTool(
     wrap(({ airbase }) => bridge.upsertAirbase(airbase))
 );
 
-server.registerTool(
+registerAlias(
     'nome_delete_airbase',
+    'nome_ops (op="delete")',
     {
         title: 'Delete Mission Airbase Override',
         description: 'Delete a SavedAirbase entry from mission.airbases (guarded against CaptureAirbase/ModifyAirbase references unless removeReferences=true).',
@@ -656,8 +976,9 @@ server.registerTool(
     wrap(({ uniqueName, removeReferences }) => bridge.deleteAirbase(uniqueName, { removeReferences }))
 );
 
-server.registerTool(
+registerAlias(
     'nome_list_unit_groups',
+    'nome_query (path="unitGroups[*]")',
     {
         title: 'List Mission Unit Groups (Formations)',
         description: 'List all SavedUnitGroup entries in the loaded mission along with their leaderUniqueName, formation { shape, spacing }, and member unit UniqueNames.',
@@ -667,8 +988,9 @@ server.registerTool(
     wrap(() => bridge.listUnitGroups())
 );
 
-server.registerTool(
+registerAlias(
     'nome_get_unit_group',
+    'nome_query (path="unitGroups[*]", includeReferences=true)',
     {
         title: 'Get Unit Group Details & Members',
         description: 'Retrieve a SavedUnitGroup by UniqueName, all entities assigned via groupUniqueName, and referencing outcomes.',
@@ -684,8 +1006,9 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAlias(
     'nome_upsert_unit_group',
+    'nome_patch / nome_ops',
     {
         title: 'Create or Update Unit Group (Formation)',
         description: 'Create or update a SavedUnitGroup (e.g., 4-ship bomber formation with shape Box/Rings/Column/Defensive/Offensive) and optionally assign memberUniqueNames (automatically setting entity.groupUniqueName on members).',
@@ -706,8 +1029,9 @@ server.registerTool(
     wrap(({ unitGroup, memberUniqueNames }) => bridge.upsertUnitGroup(unitGroup, { memberUniqueNames }))
 );
 
-server.registerTool(
+registerAlias(
     'nome_delete_unit_group',
+    'nome_ops (op="delete")',
     {
         title: 'Delete Unit Group Safely',
         description: 'Delete a SavedUnitGroup by UniqueName. Blocks if member entities or outcomes reference it unless removeReferences=true.',
@@ -720,8 +1044,9 @@ server.registerTool(
     wrap(({ uniqueName, removeReferences }) => bridge.deleteUnitGroup(uniqueName, { removeReferences }))
 );
 
-server.registerTool(
+registerAlias(
     'nome_get_settings',
+    'nome_query (path="missionSettings")',
     {
         title: 'Get Root Mission Settings & Metadata',
         description: 'Read missionName, MapKey, missionSettings (description, Tags, playerMode, respawn, rank/escalation thresholds, cameraStartPosition), and sibling meta.json.',
@@ -731,8 +1056,9 @@ server.registerTool(
     wrap(() => bridge.getSettings())
 );
 
-server.registerTool(
+registerAlias(
     'nome_update_settings',
+    'nome_patch (path="missionSettings")',
     {
         title: 'Update Root Mission Settings',
         description: 'Merge updates into missionSettings (description, Tags, playerMode, allowRespawn, playerStartingRank, rankMultiplier, nuclearEscalationThreshold, strategicEscalationThreshold, cameraStartPosition, etc.), missionName, or mapKey.',
@@ -744,8 +1070,9 @@ server.registerTool(
     wrap(({ settings }) => bridge.updateSettings(settings))
 );
 
-server.registerTool(
+registerAlias(
     'nome_get_environment',
+    'nome_query (path="environment")',
     {
         title: 'Get Mission Environment & Weather',
         description: 'Read mission.environment (timeOfDay, timeFactor, weatherIntensity, cloudAltitude, cloudRandom, windSpeed, windTurbulence, windHeading, windRandom, windRandomHeading, moonPhase).',
@@ -755,8 +1082,9 @@ server.registerTool(
     wrap(() => bridge.getEnvironment())
 );
 
-server.registerTool(
+registerAlias(
     'nome_update_environment',
+    'nome_patch (path="environment")',
     {
         title: 'Update Mission Environment & Weather',
         description: 'Merge numeric updates into mission.environment (e.g., timeOfDay 0..24, weatherIntensity 0..1, cloudAltitude, windSpeed, windHeading, moonPhase).',
@@ -768,8 +1096,9 @@ server.registerTool(
     wrap(({ environment }) => bridge.updateEnvironment(environment))
 );
 
-server.registerTool(
+registerAlias(
     'nome_list_factions',
+    'nome_query (path="factions[*]")',
     {
         title: 'List Mission Faction Configurations',
         description: 'Read all MissionFaction entries in mission.factions (funds, regularIncome, killReward, AIAircraftLimit, warheads, reserves, restrictions, supplies).',
@@ -779,8 +1108,9 @@ server.registerTool(
     wrap(() => bridge.listFactions())
 );
 
-server.registerTool(
+registerAlias(
     'nome_update_faction',
+    'nome_patch (path="factions[*]")',
     {
         title: 'Create or Update Mission Faction Settings',
         description: 'Update economy, AI limits, nuclear warheads, airframe/vehicle reserves, aircraft/weapon restrictions, supplies, or cameraStartPosition for a faction (e.g., Boscali or Primeva).',
@@ -859,13 +1189,13 @@ server.registerTool(
     wrap(async ({ useLiveContext = true, ...opts }) => {
         let liveAirbases = null;
         let liveRoads = null;
-        if (useLiveContext && headlessCtrl && headlessCtrl.proc) {
+        if (useLiveContext && headlessRef.current && headlessRef.current.proc) {
             try {
-                const abRes = await headlessCtrl.command('nome-get-airbase-layout', ['*'], 8000);
+                const abRes = await headlessRef.current.command('nome-get-airbase-layout', ['*'], 8000);
                 if (abRes.ok && Array.isArray(abRes.body?.airbases)) {
                     liveAirbases = abRes.body.airbases;
                 }
-                const rdRes = await headlessCtrl.command('nome-list-roads', [JSON.stringify({ limit: 150 })], 8000);
+                const rdRes = await headlessRef.current.command('nome-list-roads', [JSON.stringify({ limit: 150 })], 8000);
                 if (rdRes.ok && Array.isArray(rdRes.body?.roads)) {
                     liveRoads = rdRes.body.roads;
                 }
@@ -894,24 +1224,24 @@ server.registerTool(
         annotations: MUTATE
     },
     wrap(async ({ missionPath, missionName, missionGroup, remotePort = 17781, recordTacview = false }) => {
-        if (headlessCtrl && headlessCtrl.proc) {
+        if (headlessRef.current && headlessRef.current.proc) {
             throw new Error('A headless Nuclear Option instance is already running. Call no_stop_instance first.');
         }
         const opts = resolveMissionStartOptions({ missionPath, missionName, missionGroup });
-        headlessCtrl = new HeadlessServerController({ remotePort });
+        headlessRef.current = new HeadlessServerController({ remotePort });
         try {
-            const started = await headlessCtrl.start({
+            const started = await headlessRef.current.start({
                 ...opts,
                 enablePlugin: true,
                 recordTacview,
                 readyTimeoutMs: 60000
             });
-            const ping = await waitForMissionRunning(headlessCtrl, 45000);
+            const ping = await waitForMissionRunning(headlessRef.current, 45000);
             return { started, ping };
         } catch (err) {
-            const logTail = headlessCtrl.readLogTail(2500);
-            await headlessCtrl.stop({ cleanupTemp: true });
-            headlessCtrl = null;
+            const logTail = headlessRef.current.readLogTail(2500);
+            await headlessRef.current.stop({ cleanupTemp: true });
+            headlessRef.current = null;
             throw new Error(`${err.message}${logTail ? `\n--- Log Tail ---\n${logTail}` : ''}`);
         }
     })
@@ -921,15 +1251,17 @@ server.registerTool(
     'no_stop_instance',
     {
         title: 'Stop Headless Nuclear Option Instance',
-        description: 'Cleanly terminate the running headless Nuclear Option instance and remove its temporary config/log directory.',
-        inputSchema: {},
+        description: 'Cleanly terminate the running headless Nuclear Option instance and remove its temporary config/log directory (set keepLogs=true to archive server.log into logs/headless-<timestamp>.log first).',
+        inputSchema: {
+            keepLogs: z.boolean().optional().describe('Copy headless server.log to logs/headless-<timestamp>.log before cleanup (default false)')
+        },
         annotations: DESTRUCTIVE
     },
-    wrap(async () => {
-        if (!headlessCtrl) return { stopped: true, wasRunning: false };
-        await headlessCtrl.stop({ cleanupTemp: true });
-        headlessCtrl = null;
-        return { stopped: true, wasRunning: true };
+    wrap(async ({ keepLogs = false } = {}) => {
+        if (!headlessRef.current) return { stopped: true, wasRunning: false, savedLogPath: null };
+        const stopRes = await headlessRef.current.stop({ cleanupTemp: true, keepLogs });
+        headlessRef.current = null;
+        return { stopped: true, wasRunning: true, savedLogPath: stopRes?.savedLogPath || null };
     })
 );
 
@@ -937,7 +1269,7 @@ server.registerTool(
     'no_get_world_state',
     {
         title: 'Get Live Mission World State',
-        description: 'Query the running headless Nuclear Option instance for isRunning, missionName, missionTime, timeScale, unitCount, LoadErrors, activeObjectives, and allObjectives.',
+        description: 'Query the running headless Nuclear Option instance for isRunning, missionName, missionTime, timeScale, unitCount, missionStartStatus, lastException, errorLogCount, LoadErrors, activeObjectives, and allObjectives.',
         inputSchema: {},
         annotations: READ_ONLY
     },
@@ -949,8 +1281,9 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAlias(
     'no_get_objective_events',
+    'no_query (path="events[*]")',
     {
         title: 'Get Live Objective & Unit Event Log',
         description: 'Retrieve chronological runtime events (runner_hooked, objective_started, objective_completed, unit_spawned, unit_disabled, outcome_triggered) from the running headless instance.',
@@ -967,8 +1300,9 @@ server.registerTool(
     })
 );
 
-server.registerTool(
+registerAlias(
     'no_list_live_units',
+    'no_query (path="units[*]")',
     {
         title: 'List Live Units in Running Mission',
         description: 'Query live units from UnitRegistry in the running headless Nuclear Option mission (including real runtime coordinates for <MAP_UNIT>++... buildings), with category, faction, pattern, 2D/3D spatial radius, and offset pagination.',
@@ -1110,12 +1444,13 @@ server.registerTool(
     'no_test_mission',
     {
         title: 'Run End-to-End Headless Mission Test',
-        description: 'One-shot automated mission tester: boots headless Nuclear Option on a custom missionPath (or built-in mission), verifies LoadErrors, executes optional test actions (wait, set_timescale, spawn_unit, destroy_unit, trigger_objective, trigger_outcome), returns final state & event timeline, and shuts down cleanly.',
+        description: 'One-shot automated mission tester: boots headless Nuclear Option on a custom missionPath (or built-in mission), verifies LoadErrors + missionStartStatus + runtime exceptions, executes optional test actions, returns final state, event timeline, and captured engine logs/diagnostics, and shuts down cleanly.',
         inputSchema: {
             missionPath: z.string().optional().describe('Absolute path to a custom V6 mission JSON file'),
             missionName: z.string().optional().describe('Mission name (defaults to Escalation if missionPath omitted)'),
             missionGroup: z.enum(['BuiltIn', 'User', 'Workshop', 'Tutorial', 'Free Flight', 'Default']).optional(),
             remotePort: z.number().int().min(1024).max(65535).optional().describe('TCP port (default 17782)'),
+            keepLogs: z.boolean().optional().describe('Persist server.log to logs/headless-<timestamp>.log after test (default false; auto-saved on failure)'),
             actions: z.array(z.object({
                 type: z.enum(['wait_ms', 'set_timescale', 'spawn_unit', 'destroy_unit', 'trigger_objective', 'trigger_outcome']),
                 ms: z.number().int().min(100).max(30000).optional(),
@@ -1131,10 +1466,12 @@ server.registerTool(
         },
         annotations: MUTATE
     },
-    wrap(async ({ missionPath, missionName, missionGroup, remotePort = 17782, actions = [] }) => {
+    wrap(async ({ missionPath, missionName, missionGroup, remotePort = 17782, keepLogs = false, actions = [] }) => {
         const opts = resolveMissionStartOptions({ missionPath, missionName, missionGroup });
         const ctrl = new HeadlessServerController({ remotePort });
         const actionResults = [];
+        let testFailed = false;
+        let savedLogPath = null;
         try {
             await ctrl.start({ ...opts, enablePlugin: true, readyTimeoutMs: 60000 });
             await waitForMissionRunning(ctrl, 45000);
@@ -1166,17 +1503,44 @@ server.registerTool(
 
             const finalState = (await ctrl.command('nome-get-state')).body;
             const events = (await ctrl.command('nome-get-events')).body;
+            const logs = await getLiveLogs(ctrl, { tail: 200, level: 'error' });
+
+            const loadErrCount = finalState?.loadErrors?.errorAndExceptionsCount ?? 0;
+            const missionStartStatus = finalState?.missionStartStatus || 'Unknown';
+            const lastException = finalState?.lastException || logs?.lastException || null;
+            const diagnostics = [];
+            if (loadErrCount > 0) {
+                diagnostics.push(`Mission reported ${loadErrCount} LoadErrors.`);
+            }
+            if (missionStartStatus === 'NotStarted') {
+                diagnostics.push('Mission Start objective remained NotStarted (an engine exception likely aborted MissionRunner.OnMissionStart).');
+            }
+            if (lastException) {
+                diagnostics.push(`Runtime exception captured: ${lastException.message}`);
+            }
+
+            const passed = loadErrCount === 0 && missionStartStatus !== 'NotStarted' && !lastException;
+            testFailed = !passed;
+
+            const stopRes = await ctrl.stop({ cleanupTemp: true, keepLogs: keepLogs || testFailed });
+            savedLogPath = stopRes?.savedLogPath || null;
 
             return {
-                passed: (finalState?.loadErrors?.errorAndExceptionsCount ?? 0) === 0,
+                passed,
+                missionStartStatus,
+                lastException,
+                diagnostics,
+                savedLogPath,
                 mission: opts,
                 initialState,
                 actionResults,
                 finalState,
-                events
+                events,
+                logs
             };
-        } finally {
-            await ctrl.stop({ cleanupTemp: true });
+        } catch (err) {
+            await ctrl.stop({ cleanupTemp: true, keepLogs: true });
+            throw err;
         }
     })
 );
@@ -1186,25 +1550,40 @@ server.registerTool(
 server.registerTool(
     'no_export_encyclopedia',
     {
-        title: 'Export Fresh Live Encyclopedia Catalog',
-        description: 'Export the full live Encyclopedia catalog (including per-aircraft hardpointSets, flightEnvelope stats, standardLoadouts, units, and weaponMounts) from the running headless instance to schemas/encyclopedia.json and reload SchemaRegistry.',
+        title: 'Export Fresh Live Encyclopedia & Map Airbase Catalog',
+        description: 'Export the full live Encyclopedia catalog (including per-aircraft hardpointSets, flightEnvelope stats, standardLoadouts, units, and weaponMounts) to schemas/encyclopedia.json and also sync built-in map airbases into schemas/maps.json, reloading SchemaRegistry.',
         inputSchema: {
-            outputPath: z.string().optional().describe('Optional output path (defaults to schemas/encyclopedia.json)')
+            outputPath: z.string().optional().describe('Optional output path (defaults to schemas/encyclopedia.json)'),
+            exportMapAirbases: z.boolean().optional().describe('Also export current map built-in airbases into schemas/maps.json (default true)')
         },
         annotations: MUTATE
     },
-    wrap(async ({ outputPath } = {}) => {
+    wrap(async ({ outputPath, exportMapAirbases = true } = {}) => {
         const ctrl = await ensureHeadlessRunning();
         const dest = outputPath ? path.resolve(outputPath) : path.join(DEFAULT_SCHEMAS_DIR, 'encyclopedia.json');
         const res = await ctrl.command('nome-export-encyclopedia', [dest], 15000);
         if (!res.ok) throw new Error(`nome-export-encyclopedia failed (${res.statusName}): ${res.rawBody}`);
         schemaRegistry.reloadEncyclopedia();
-        return res.body;
+        let mapAirbasesExport = null;
+        if (exportMapAirbases) {
+            try {
+                const mapsDest = path.join(DEFAULT_SCHEMAS_DIR, 'maps.json');
+                const mRes = await ctrl.command('nome-export-map-airbases', [mapsDest], 10000);
+                if (mRes.ok) {
+                    mapAirbasesExport = mRes.body;
+                    schemaRegistry.reloadMapsCatalog();
+                }
+            } catch {
+                // Non-fatal if running against older plugin
+            }
+        }
+        return { ...res.body, mapAirbasesExport };
     })
 );
 
-server.registerTool(
+registerAlias(
     'no_list_airbases',
+    'no_query (path="airbases[*]")',
     {
         title: 'List All Live Airbases on Loaded Terrain',
         description: 'Query all live Airbase instances on the loaded terrain (including un-overridden Neutral map airbases and carrier airbases), returning uniqueName, displayName, faction, world position, capture radius, tower, and attached building UniqueNames.',
@@ -1259,7 +1638,7 @@ server.registerTool(
     'no_sample_terrain',
     {
         title: 'Batch Sample Live Terrain Elevation, Slope & Surface Type',
-        description: 'Given a list of (x, z) coordinates on the loaded map, return groundY elevation, surface normal, slopeDeg, isUnderwater, onRunway, onTaxiwayOrApron, onRoad, and onBridge.',
+        description: 'Given a list of (x, z) coordinates on the loaded map, return groundY elevation, surface normal, slopeDeg, isUnderwater, isTerrainCollider, surfaceCollider, onRunway, onTaxiwayOrApron, onRoad, and onBridge.',
         inputSchema: {
             points: z.array(z.object({
                 x: z.number(),
@@ -1278,7 +1657,7 @@ server.registerTool(
     'no_check_placement',
     {
         title: 'Verify Unit Physics, Slope, Water & Runway Clearance',
-        description: 'Run a live Unity OverlapBox + 4-corner terrain flatness + water + runway/taxiway clearance check for candidate (x, z) points and a unit typeJsonKey (or custom footprint), returning valid, groundY, spawnY, slopeDeg, reasons, and blockingColliders.',
+        description: 'Run a live Unity OverlapBox + full oriented footprint (center, 4 corners, 4 edge midpoints) flatness, water, natural-terrain, road, and runway/taxiway/apron clearance check for candidate (x, z) points and a unit typeJsonKey (or custom footprint), returning valid, groundY, spawnY, slopeDeg, isTerrainCollider, reasons, and blockingColliders.',
         inputSchema: {
             points: z.array(z.object({
                 x: z.number(),
@@ -1290,7 +1669,9 @@ server.registerTool(
             maxSlopeDeg: z.number().positive().optional().describe('Maximum allowed ground slope in degrees (default 18)'),
             allowWater: z.boolean().optional().describe('Allow water placement (default false for ground units, true for ships)'),
             allowRunwayOrApron: z.boolean().optional().describe('Allow placement on runways/taxiways/aprons (default false)'),
-            allowRoads: z.boolean().optional().describe('Allow placement on map roads (default true)')
+            allowRoads: z.boolean().optional().describe('Allow placement on map roads (default true)'),
+            runwayClearance: z.number().min(0).optional().describe('Extra lateral clearance in meters beyond runway half-width (default 20; use 45-60 for tall buildings)'),
+            requireNaturalTerrain: z.boolean().optional().describe('Require every footprint sample to sit on natural TerrainCollider rather than paved concrete apron meshes (default false)')
         },
         annotations: READ_ONLY
     },
@@ -1343,6 +1724,9 @@ server.registerTool(
             avoidRunways: z.boolean().optional().describe('Avoid runways, taxiways, aprons, and hangar spawns (default true)'),
             avoidRoads: z.boolean().optional().describe('Avoid road surfaces (default true)'),
             typeJsonKey: z.string().optional().describe('Unit Encyclopedia jsonKey for exact footprint clearance (e.g., SAM_Radar1, SPAAG1)'),
+            yawDeg: z.number().optional().describe('Unit yaw heading in degrees for oriented footprint checks (default 0)'),
+            runwayClearance: z.number().min(0).optional().describe('Extra lateral clearance in meters beyond runway half-width (default 20)'),
+            requireNaturalTerrain: z.boolean().optional().describe('Require natural TerrainCollider surface, rejecting paved concrete aprons (default false)'),
             seed: z.number().int().optional().describe('Optional deterministic sampling seed')
         },
         annotations: READ_ONLY
@@ -1518,20 +1902,38 @@ server.registerTool(
 );
 
 async function cleanup() {
-    if (headlessCtrl) {
-        try { await headlessCtrl.stop({ cleanupTemp: true }); } catch {}
-        headlessCtrl = null;
+    if (headlessRef.current) {
+        try { await headlessRef.current.stop({ cleanupTemp: true }); } catch {}
+        headlessRef.current = null;
     }
 }
-process.on('SIGINT', async () => { await cleanup(); process.exit(0); });
-process.on('SIGTERM', async () => { await cleanup(); process.exit(0); });
+
+return {
+    server,
+    bridge,
+    schemaRegistry,
+    includeAliases,
+    cleanup,
+    getHeadlessCtrl: () => headlessRef.current
+};
+} // end createMcpServer
 
 async function main() {
+    const instance = createMcpServer();
+    process.on('SIGINT', async () => { await instance.cleanup(); process.exit(0); });
+    process.on('SIGTERM', async () => { await instance.cleanup(); process.exit(0); });
     const transport = new StdioServerTransport();
-    await server.connect(transport);
+    await instance.server.connect(transport);
 }
 
-main().catch((err) => {
-    console.error('NOME MCP Server fatal error:', err);
-    process.exit(1);
-});
+if (require.main === module) {
+    main().catch((err) => {
+        console.error('NOME MCP Server fatal error:', err);
+        process.exit(1);
+    });
+}
+
+module.exports = {
+    createMcpServer,
+    resolveIncludeAliases
+};
