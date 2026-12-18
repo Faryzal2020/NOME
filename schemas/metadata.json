@@ -1,0 +1,19 @@
+{
+    "extractedAt":  "2026-12-18T02:59:13.5975971+07:00",
+    "gameBuildHash":  "880a413eebfc",
+    "jsonVersion":  6,
+    "assemblyPath":  "e:\\SteamLibrary\\steamapps\\common\\Nuclear Option\\NuclearOption_Data\\Managed\\Assembly-CSharp.dll",
+    "counts":  {
+                   "objectiveTypes":  12,
+                   "outcomeTypes":  16,
+                   "outcomeTypesInEnum":  14,
+                   "missionRootFields":  17,
+                   "missionReferencedTypes":  35,
+                   "missionReferencedEnums":  5
+               },
+    "files":  [
+                  "mission-schema.json",
+                  "objectives-schema.json",
+                  "outcomes-schema.json"
+              ]
+}

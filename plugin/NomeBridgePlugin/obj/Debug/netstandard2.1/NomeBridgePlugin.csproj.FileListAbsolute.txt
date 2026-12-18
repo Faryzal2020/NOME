@@ -1,0 +1,11 @@
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\NomeBridgePlugin\obj\Debug\netstandard2.1\NomeBridgePlugin.csproj.AssemblyReference.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\NomeBridgePlugin\obj\Debug\netstandard2.1\NomeBridgePlugin.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\NomeBridgePlugin\obj\Debug\netstandard2.1\NomeBridgePlugin.AssemblyInfoInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\NomeBridgePlugin\obj\Debug\netstandard2.1\NomeBridgePlugin.AssemblyInfo.cs
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\NomeBridgePlugin\obj\Debug\netstandard2.1\NomeBridgePlugin.csproj.CoreCompileInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\NomeBridgePlugin\obj\Debug\netstandard2.1\NomeBridgePlugin.sourcelink.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\NomeBridgePlugin\bin\Debug\netstandard2.1\NomeBridgePlugin.deps.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\NomeBridgePlugin\bin\Debug\netstandard2.1\NomeBridgePlugin.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\NomeBridgePlugin\bin\Debug\netstandard2.1\NomeBridgePlugin.pdb
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\NomeBridgePlugin\obj\Debug\netstandard2.1\NomeBridgePlugin.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\NomeBridgePlugin\obj\Debug\netstandard2.1\NomeBridgePlugin.pdb

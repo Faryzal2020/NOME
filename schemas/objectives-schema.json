@@ -1,0 +1,1335 @@
+{
+    "schemaVersion":  1,
+    "gameBuildHash":  "880a413eebfc",
+    "jsonVersion":  6,
+    "discriminatorField":  "Type",
+    "converter":  "NuclearOption.SavedMission.NewtonsoftHelper+SavedObjectiveJsonConverter",
+    "enumValues":  {
+                       "None":  0,
+                       "DestroyUnits":  1,
+                       "ReachUnits":  2,
+                       "ReachWaypoints":  3,
+                       "WaitSeconds":  4,
+                       "CaptureAirbase":  5,
+                       "DialogueBox":  6,
+                       "CompleteOtherObjective":  7,
+                       "SpotUnit":  8,
+                       "CrashAircraft":  9,
+                       "SuccessfulSortie":  10,
+                       "FactionScore":  11
+                   },
+    "baseClass":  {
+                      "fullName":  "NuclearOption.SavedMission.SavedObjective",
+                      "fields":  [
+                                     {
+                                         "name":  "UniqueName",
+                                         "csharpName":  "UniqueName",
+                                         "declaredIn":  "SavedObjective",
+                                         "typeInfo":  {
+                                                          "kind":  "primitive",
+                                                          "type":  "String"
+                                                      }
+                                     },
+                                     {
+                                         "name":  "Faction",
+                                         "csharpName":  "Faction",
+                                         "declaredIn":  "SavedObjective",
+                                         "typeInfo":  {
+                                                          "kind":  "primitive",
+                                                          "type":  "String"
+                                                      }
+                                     },
+                                     {
+                                         "name":  "DisplayName",
+                                         "csharpName":  "DisplayName",
+                                         "declaredIn":  "SavedObjective",
+                                         "typeInfo":  {
+                                                          "kind":  "primitive",
+                                                          "type":  "String"
+                                                      }
+                                     },
+                                     {
+                                         "name":  "Hidden",
+                                         "csharpName":  "Hidden",
+                                         "declaredIn":  "SavedObjective",
+                                         "typeInfo":  {
+                                                          "kind":  "primitive",
+                                                          "type":  "Boolean"
+                                                      }
+                                     },
+                                     {
+                                         "name":  "Outcomes",
+                                         "csharpName":  "Outcomes",
+                                         "declaredIn":  "SavedObjective",
+                                         "typeInfo":  {
+                                                          "kind":  "array",
+                                                          "type":  "List\u003cString\u003e",
+                                                          "item":  {
+                                                                       "kind":  "primitive",
+                                                                       "type":  "String"
+                                                                   }
+                                                      }
+                                     },
+                                     {
+                                         "name":  "executionSettings",
+                                         "csharpName":  "executionSettings",
+                                         "declaredIn":  "SavedObjective",
+                                         "typeInfo":  {
+                                                          "kind":  "object",
+                                                          "type":  "RandomExecutionSettings",
+                                                          "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                      }
+                                     }
+                                 ]
+                  },
+    "objectives":  {
+                       "CaptureAirbase":  {
+                                              "discriminator":  "CaptureAirbase",
+                                              "enumValue":  5,
+                                              "className":  "CaptureAirbaseSavedObjective",
+                                              "fullName":  "NuclearOption.SavedMission.Objectives.CaptureAirbaseSavedObjective",
+                                              "fields":  [
+                                                             {
+                                                                 "name":  "UniqueName",
+                                                                 "csharpName":  "UniqueName",
+                                                                 "declaredIn":  "SavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "primitive",
+                                                                                  "type":  "String"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "Faction",
+                                                                 "csharpName":  "Faction",
+                                                                 "declaredIn":  "SavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "primitive",
+                                                                                  "type":  "String"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "DisplayName",
+                                                                 "csharpName":  "DisplayName",
+                                                                 "declaredIn":  "SavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "primitive",
+                                                                                  "type":  "String"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "Hidden",
+                                                                 "csharpName":  "Hidden",
+                                                                 "declaredIn":  "SavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "primitive",
+                                                                                  "type":  "Boolean"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "Outcomes",
+                                                                 "csharpName":  "Outcomes",
+                                                                 "declaredIn":  "SavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "array",
+                                                                                  "type":  "List\u003cString\u003e",
+                                                                                  "item":  {
+                                                                                               "kind":  "primitive",
+                                                                                               "type":  "String"
+                                                                                           }
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "executionSettings",
+                                                                 "csharpName":  "executionSettings",
+                                                                 "declaredIn":  "SavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "object",
+                                                                                  "type":  "RandomExecutionSettings",
+                                                                                  "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "completeOrder",
+                                                                 "csharpName":  "completeOrder",
+                                                                 "declaredIn":  "CaptureAirbaseSavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "enum",
+                                                                                  "type":  "CompleteOrder",
+                                                                                  "ref":  "NuclearOption.SavedMission.CompleteOrder"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "completeSomePercent",
+                                                                 "csharpName":  "completeSomePercent",
+                                                                 "declaredIn":  "CaptureAirbaseSavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "primitive",
+                                                                                  "type":  "Single"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "targetAirbases",
+                                                                 "csharpName":  "targetAirbases",
+                                                                 "declaredIn":  "CaptureAirbaseSavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "array",
+                                                                                  "type":  "List\u003cString\u003e",
+                                                                                  "item":  {
+                                                                                               "kind":  "primitive",
+                                                                                               "type":  "String"
+                                                                                           }
+                                                                              }
+                                                             }
+                                                         ]
+                                          },
+                       "CompleteOtherObjective":  {
+                                                      "discriminator":  "CompleteOtherObjective",
+                                                      "enumValue":  7,
+                                                      "className":  "CompleteOtherObjectiveSavedObjective",
+                                                      "fullName":  "NuclearOption.SavedMission.Objectives.CompleteOtherObjectiveSavedObjective",
+                                                      "fields":  [
+                                                                     {
+                                                                         "name":  "UniqueName",
+                                                                         "csharpName":  "UniqueName",
+                                                                         "declaredIn":  "SavedObjective",
+                                                                         "typeInfo":  {
+                                                                                          "kind":  "primitive",
+                                                                                          "type":  "String"
+                                                                                      }
+                                                                     },
+                                                                     {
+                                                                         "name":  "Faction",
+                                                                         "csharpName":  "Faction",
+                                                                         "declaredIn":  "SavedObjective",
+                                                                         "typeInfo":  {
+                                                                                          "kind":  "primitive",
+                                                                                          "type":  "String"
+                                                                                      }
+                                                                     },
+                                                                     {
+                                                                         "name":  "DisplayName",
+                                                                         "csharpName":  "DisplayName",
+                                                                         "declaredIn":  "SavedObjective",
+                                                                         "typeInfo":  {
+                                                                                          "kind":  "primitive",
+                                                                                          "type":  "String"
+                                                                                      }
+                                                                     },
+                                                                     {
+                                                                         "name":  "Hidden",
+                                                                         "csharpName":  "Hidden",
+                                                                         "declaredIn":  "SavedObjective",
+                                                                         "typeInfo":  {
+                                                                                          "kind":  "primitive",
+                                                                                          "type":  "Boolean"
+                                                                                      }
+                                                                     },
+                                                                     {
+                                                                         "name":  "Outcomes",
+                                                                         "csharpName":  "Outcomes",
+                                                                         "declaredIn":  "SavedObjective",
+                                                                         "typeInfo":  {
+                                                                                          "kind":  "array",
+                                                                                          "type":  "List\u003cString\u003e",
+                                                                                          "item":  {
+                                                                                                       "kind":  "primitive",
+                                                                                                       "type":  "String"
+                                                                                                   }
+                                                                                      }
+                                                                     },
+                                                                     {
+                                                                         "name":  "executionSettings",
+                                                                         "csharpName":  "executionSettings",
+                                                                         "declaredIn":  "SavedObjective",
+                                                                         "typeInfo":  {
+                                                                                          "kind":  "object",
+                                                                                          "type":  "RandomExecutionSettings",
+                                                                                          "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                                      }
+                                                                     },
+                                                                     {
+                                                                         "name":  "completeOrder",
+                                                                         "csharpName":  "completeOrder",
+                                                                         "declaredIn":  "CompleteOtherObjectiveSavedObjective",
+                                                                         "typeInfo":  {
+                                                                                          "kind":  "enum",
+                                                                                          "type":  "CompleteOrder",
+                                                                                          "ref":  "NuclearOption.SavedMission.CompleteOrder"
+                                                                                      }
+                                                                     },
+                                                                     {
+                                                                         "name":  "completeSomePercent",
+                                                                         "csharpName":  "completeSomePercent",
+                                                                         "declaredIn":  "CompleteOtherObjectiveSavedObjective",
+                                                                         "typeInfo":  {
+                                                                                          "kind":  "primitive",
+                                                                                          "type":  "Single"
+                                                                                      }
+                                                                     },
+                                                                     {
+                                                                         "name":  "targetObjectives",
+                                                                         "csharpName":  "targetObjectives",
+                                                                         "declaredIn":  "CompleteOtherObjectiveSavedObjective",
+                                                                         "typeInfo":  {
+                                                                                          "kind":  "array",
+                                                                                          "type":  "List\u003cString\u003e",
+                                                                                          "item":  {
+                                                                                                       "kind":  "primitive",
+                                                                                                       "type":  "String"
+                                                                                                   }
+                                                                                      }
+                                                                     }
+                                                                 ]
+                                                  },
+                       "CrashAircraft":  {
+                                             "discriminator":  "CrashAircraft",
+                                             "enumValue":  9,
+                                             "className":  "CrashAircraftSavedObjective",
+                                             "fullName":  "NuclearOption.SavedMission.Objectives.CrashAircraftSavedObjective",
+                                             "fields":  [
+                                                            {
+                                                                "name":  "UniqueName",
+                                                                "csharpName":  "UniqueName",
+                                                                "declaredIn":  "SavedObjective",
+                                                                "typeInfo":  {
+                                                                                 "kind":  "primitive",
+                                                                                 "type":  "String"
+                                                                             }
+                                                            },
+                                                            {
+                                                                "name":  "Faction",
+                                                                "csharpName":  "Faction",
+                                                                "declaredIn":  "SavedObjective",
+                                                                "typeInfo":  {
+                                                                                 "kind":  "primitive",
+                                                                                 "type":  "String"
+                                                                             }
+                                                            },
+                                                            {
+                                                                "name":  "DisplayName",
+                                                                "csharpName":  "DisplayName",
+                                                                "declaredIn":  "SavedObjective",
+                                                                "typeInfo":  {
+                                                                                 "kind":  "primitive",
+                                                                                 "type":  "String"
+                                                                             }
+                                                            },
+                                                            {
+                                                                "name":  "Hidden",
+                                                                "csharpName":  "Hidden",
+                                                                "declaredIn":  "SavedObjective",
+                                                                "typeInfo":  {
+                                                                                 "kind":  "primitive",
+                                                                                 "type":  "Boolean"
+                                                                             }
+                                                            },
+                                                            {
+                                                                "name":  "Outcomes",
+                                                                "csharpName":  "Outcomes",
+                                                                "declaredIn":  "SavedObjective",
+                                                                "typeInfo":  {
+                                                                                 "kind":  "array",
+                                                                                 "type":  "List\u003cString\u003e",
+                                                                                 "item":  {
+                                                                                              "kind":  "primitive",
+                                                                                              "type":  "String"
+                                                                                          }
+                                                                             }
+                                                            },
+                                                            {
+                                                                "name":  "executionSettings",
+                                                                "csharpName":  "executionSettings",
+                                                                "declaredIn":  "SavedObjective",
+                                                                "typeInfo":  {
+                                                                                 "kind":  "object",
+                                                                                 "type":  "RandomExecutionSettings",
+                                                                                 "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                             }
+                                                            },
+                                                            {
+                                                                "name":  "livesPerPlayer",
+                                                                "csharpName":  "livesPerPlayer",
+                                                                "declaredIn":  "CrashAircraftSavedObjective",
+                                                                "typeInfo":  {
+                                                                                 "kind":  "primitive",
+                                                                                 "type":  "Int32"
+                                                                             }
+                                                            },
+                                                            {
+                                                                "name":  "extraLives",
+                                                                "csharpName":  "extraLives",
+                                                                "declaredIn":  "CrashAircraftSavedObjective",
+                                                                "typeInfo":  {
+                                                                                 "kind":  "primitive",
+                                                                                 "type":  "Int32"
+                                                                             }
+                                                            },
+                                                            {
+                                                                "name":  "includeDestroy",
+                                                                "csharpName":  "includeDestroy",
+                                                                "declaredIn":  "CrashAircraftSavedObjective",
+                                                                "typeInfo":  {
+                                                                                 "kind":  "primitive",
+                                                                                 "type":  "Boolean"
+                                                                             }
+                                                            },
+                                                            {
+                                                                "name":  "includeEject",
+                                                                "csharpName":  "includeEject",
+                                                                "declaredIn":  "CrashAircraftSavedObjective",
+                                                                "typeInfo":  {
+                                                                                 "kind":  "primitive",
+                                                                                 "type":  "Boolean"
+                                                                             }
+                                                            }
+                                                        ]
+                                         },
+                       "DestroyUnits":  {
+                                            "discriminator":  "DestroyUnits",
+                                            "enumValue":  1,
+                                            "className":  "DestroyUnitSavedObjective",
+                                            "fullName":  "NuclearOption.SavedMission.Objectives.DestroyUnitSavedObjective",
+                                            "fields":  [
+                                                           {
+                                                               "name":  "UniqueName",
+                                                               "csharpName":  "UniqueName",
+                                                               "declaredIn":  "SavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "primitive",
+                                                                                "type":  "String"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "Faction",
+                                                               "csharpName":  "Faction",
+                                                               "declaredIn":  "SavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "primitive",
+                                                                                "type":  "String"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "DisplayName",
+                                                               "csharpName":  "DisplayName",
+                                                               "declaredIn":  "SavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "primitive",
+                                                                                "type":  "String"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "Hidden",
+                                                               "csharpName":  "Hidden",
+                                                               "declaredIn":  "SavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "primitive",
+                                                                                "type":  "Boolean"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "Outcomes",
+                                                               "csharpName":  "Outcomes",
+                                                               "declaredIn":  "SavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "array",
+                                                                                "type":  "List\u003cString\u003e",
+                                                                                "item":  {
+                                                                                             "kind":  "primitive",
+                                                                                             "type":  "String"
+                                                                                         }
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "executionSettings",
+                                                               "csharpName":  "executionSettings",
+                                                               "declaredIn":  "SavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "object",
+                                                                                "type":  "RandomExecutionSettings",
+                                                                                "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "completeOrder",
+                                                               "csharpName":  "completeOrder",
+                                                               "declaredIn":  "DestroyUnitSavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "enum",
+                                                                                "type":  "CompleteOrder",
+                                                                                "ref":  "NuclearOption.SavedMission.CompleteOrder"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "completeSomePercent",
+                                                               "csharpName":  "completeSomePercent",
+                                                               "declaredIn":  "DestroyUnitSavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "primitive",
+                                                                                "type":  "Single"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "targetUnits",
+                                                               "csharpName":  "targetUnits",
+                                                               "declaredIn":  "DestroyUnitSavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "array",
+                                                                                "type":  "List\u003cString\u003e",
+                                                                                "item":  {
+                                                                                             "kind":  "primitive",
+                                                                                             "type":  "String"
+                                                                                         }
+                                                                            }
+                                                           }
+                                                       ]
+                                        },
+                       "DialogueBox":  {
+                                           "discriminator":  "DialogueBox",
+                                           "enumValue":  6,
+                                           "className":  "DialogueBoxSavedObjective",
+                                           "fullName":  "NuclearOption.SavedMission.Objectives.DialogueBoxSavedObjective",
+                                           "fields":  [
+                                                          {
+                                                              "name":  "UniqueName",
+                                                              "csharpName":  "UniqueName",
+                                                              "declaredIn":  "SavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "Faction",
+                                                              "csharpName":  "Faction",
+                                                              "declaredIn":  "SavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "DisplayName",
+                                                              "csharpName":  "DisplayName",
+                                                              "declaredIn":  "SavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "Hidden",
+                                                              "csharpName":  "Hidden",
+                                                              "declaredIn":  "SavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "Boolean"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "Outcomes",
+                                                              "csharpName":  "Outcomes",
+                                                              "declaredIn":  "SavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "array",
+                                                                               "type":  "List\u003cString\u003e",
+                                                                               "item":  {
+                                                                                            "kind":  "primitive",
+                                                                                            "type":  "String"
+                                                                                        }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "executionSettings",
+                                                              "csharpName":  "executionSettings",
+                                                              "declaredIn":  "SavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "object",
+                                                                               "type":  "RandomExecutionSettings",
+                                                                               "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "title",
+                                                              "csharpName":  "title",
+                                                              "declaredIn":  "DialogueBoxSavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "body",
+                                                              "csharpName":  "body",
+                                                              "declaredIn":  "DialogueBoxSavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "button",
+                                                              "csharpName":  "button",
+                                                              "declaredIn":  "DialogueBoxSavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "factionOnly",
+                                                              "csharpName":  "factionOnly",
+                                                              "declaredIn":  "DialogueBoxSavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "Boolean"
+                                                                           }
+                                                          }
+                                                      ]
+                                       },
+                       "FactionScore":  {
+                                            "discriminator":  "FactionScore",
+                                            "enumValue":  11,
+                                            "className":  "FactionScoreSavedObjective",
+                                            "fullName":  "NuclearOption.SavedMission.Objectives.FactionScoreSavedObjective",
+                                            "fields":  [
+                                                           {
+                                                               "name":  "UniqueName",
+                                                               "csharpName":  "UniqueName",
+                                                               "declaredIn":  "SavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "primitive",
+                                                                                "type":  "String"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "Faction",
+                                                               "csharpName":  "Faction",
+                                                               "declaredIn":  "SavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "primitive",
+                                                                                "type":  "String"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "DisplayName",
+                                                               "csharpName":  "DisplayName",
+                                                               "declaredIn":  "SavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "primitive",
+                                                                                "type":  "String"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "Hidden",
+                                                               "csharpName":  "Hidden",
+                                                               "declaredIn":  "SavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "primitive",
+                                                                                "type":  "Boolean"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "Outcomes",
+                                                               "csharpName":  "Outcomes",
+                                                               "declaredIn":  "SavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "array",
+                                                                                "type":  "List\u003cString\u003e",
+                                                                                "item":  {
+                                                                                             "kind":  "primitive",
+                                                                                             "type":  "String"
+                                                                                         }
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "executionSettings",
+                                                               "csharpName":  "executionSettings",
+                                                               "declaredIn":  "SavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "object",
+                                                                                "type":  "RandomExecutionSettings",
+                                                                                "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "score",
+                                                               "csharpName":  "score",
+                                                               "declaredIn":  "FactionScoreSavedObjective",
+                                                               "typeInfo":  {
+                                                                                "kind":  "primitive",
+                                                                                "type":  "Single"
+                                                                            }
+                                                           }
+                                                       ]
+                                        },
+                       "None":  {
+                                    "discriminator":  "None",
+                                    "enumValue":  0,
+                                    "className":  "NoSavedObjective",
+                                    "fullName":  "NuclearOption.SavedMission.Objectives.NoSavedObjective",
+                                    "fields":  [
+                                                   {
+                                                       "name":  "UniqueName",
+                                                       "csharpName":  "UniqueName",
+                                                       "declaredIn":  "SavedObjective",
+                                                       "typeInfo":  {
+                                                                        "kind":  "primitive",
+                                                                        "type":  "String"
+                                                                    }
+                                                   },
+                                                   {
+                                                       "name":  "Faction",
+                                                       "csharpName":  "Faction",
+                                                       "declaredIn":  "SavedObjective",
+                                                       "typeInfo":  {
+                                                                        "kind":  "primitive",
+                                                                        "type":  "String"
+                                                                    }
+                                                   },
+                                                   {
+                                                       "name":  "DisplayName",
+                                                       "csharpName":  "DisplayName",
+                                                       "declaredIn":  "SavedObjective",
+                                                       "typeInfo":  {
+                                                                        "kind":  "primitive",
+                                                                        "type":  "String"
+                                                                    }
+                                                   },
+                                                   {
+                                                       "name":  "Hidden",
+                                                       "csharpName":  "Hidden",
+                                                       "declaredIn":  "SavedObjective",
+                                                       "typeInfo":  {
+                                                                        "kind":  "primitive",
+                                                                        "type":  "Boolean"
+                                                                    }
+                                                   },
+                                                   {
+                                                       "name":  "Outcomes",
+                                                       "csharpName":  "Outcomes",
+                                                       "declaredIn":  "SavedObjective",
+                                                       "typeInfo":  {
+                                                                        "kind":  "array",
+                                                                        "type":  "List\u003cString\u003e",
+                                                                        "item":  {
+                                                                                     "kind":  "primitive",
+                                                                                     "type":  "String"
+                                                                                 }
+                                                                    }
+                                                   },
+                                                   {
+                                                       "name":  "executionSettings",
+                                                       "csharpName":  "executionSettings",
+                                                       "declaredIn":  "SavedObjective",
+                                                       "typeInfo":  {
+                                                                        "kind":  "object",
+                                                                        "type":  "RandomExecutionSettings",
+                                                                        "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                    }
+                                                   }
+                                               ]
+                                },
+                       "ReachUnits":  {
+                                          "discriminator":  "ReachUnits",
+                                          "enumValue":  2,
+                                          "className":  "ReachUnitsSavedObjective",
+                                          "fullName":  "NuclearOption.SavedMission.Objectives.ReachUnitsSavedObjective",
+                                          "fields":  [
+                                                         {
+                                                             "name":  "UniqueName",
+                                                             "csharpName":  "UniqueName",
+                                                             "declaredIn":  "SavedObjective",
+                                                             "typeInfo":  {
+                                                                              "kind":  "primitive",
+                                                                              "type":  "String"
+                                                                          }
+                                                         },
+                                                         {
+                                                             "name":  "Faction",
+                                                             "csharpName":  "Faction",
+                                                             "declaredIn":  "SavedObjective",
+                                                             "typeInfo":  {
+                                                                              "kind":  "primitive",
+                                                                              "type":  "String"
+                                                                          }
+                                                         },
+                                                         {
+                                                             "name":  "DisplayName",
+                                                             "csharpName":  "DisplayName",
+                                                             "declaredIn":  "SavedObjective",
+                                                             "typeInfo":  {
+                                                                              "kind":  "primitive",
+                                                                              "type":  "String"
+                                                                          }
+                                                         },
+                                                         {
+                                                             "name":  "Hidden",
+                                                             "csharpName":  "Hidden",
+                                                             "declaredIn":  "SavedObjective",
+                                                             "typeInfo":  {
+                                                                              "kind":  "primitive",
+                                                                              "type":  "Boolean"
+                                                                          }
+                                                         },
+                                                         {
+                                                             "name":  "Outcomes",
+                                                             "csharpName":  "Outcomes",
+                                                             "declaredIn":  "SavedObjective",
+                                                             "typeInfo":  {
+                                                                              "kind":  "array",
+                                                                              "type":  "List\u003cString\u003e",
+                                                                              "item":  {
+                                                                                           "kind":  "primitive",
+                                                                                           "type":  "String"
+                                                                                       }
+                                                                          }
+                                                         },
+                                                         {
+                                                             "name":  "executionSettings",
+                                                             "csharpName":  "executionSettings",
+                                                             "declaredIn":  "SavedObjective",
+                                                             "typeInfo":  {
+                                                                              "kind":  "object",
+                                                                              "type":  "RandomExecutionSettings",
+                                                                              "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                          }
+                                                         },
+                                                         {
+                                                             "name":  "completeOrder",
+                                                             "csharpName":  "completeOrder",
+                                                             "declaredIn":  "ReachUnitsSavedObjective",
+                                                             "typeInfo":  {
+                                                                              "kind":  "enum",
+                                                                              "type":  "CompleteOrder",
+                                                                              "ref":  "NuclearOption.SavedMission.CompleteOrder"
+                                                                          }
+                                                         },
+                                                         {
+                                                             "name":  "completeSomePercent",
+                                                             "csharpName":  "completeSomePercent",
+                                                             "declaredIn":  "ReachUnitsSavedObjective",
+                                                             "typeInfo":  {
+                                                                              "kind":  "primitive",
+                                                                              "type":  "Single"
+                                                                          }
+                                                         },
+                                                         {
+                                                             "name":  "targets",
+                                                             "csharpName":  "targets",
+                                                             "declaredIn":  "ReachUnitsSavedObjective",
+                                                             "typeInfo":  {
+                                                                              "kind":  "array",
+                                                                              "type":  "List\u003cSavedReachUnitData\u003e",
+                                                                              "item":  {
+                                                                                           "kind":  "object",
+                                                                                           "type":  "SavedReachUnitData",
+                                                                                           "ref":  "NuclearOption.SavedMission.Objectives.SavedReachUnitData"
+                                                                                       }
+                                                                          }
+                                                         }
+                                                     ]
+                                      },
+                       "ReachWaypoints":  {
+                                              "discriminator":  "ReachWaypoints",
+                                              "enumValue":  3,
+                                              "className":  "ReachWaypointsSavedObjective",
+                                              "fullName":  "NuclearOption.SavedMission.Objectives.ReachWaypointsSavedObjective",
+                                              "fields":  [
+                                                             {
+                                                                 "name":  "UniqueName",
+                                                                 "csharpName":  "UniqueName",
+                                                                 "declaredIn":  "SavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "primitive",
+                                                                                  "type":  "String"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "Faction",
+                                                                 "csharpName":  "Faction",
+                                                                 "declaredIn":  "SavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "primitive",
+                                                                                  "type":  "String"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "DisplayName",
+                                                                 "csharpName":  "DisplayName",
+                                                                 "declaredIn":  "SavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "primitive",
+                                                                                  "type":  "String"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "Hidden",
+                                                                 "csharpName":  "Hidden",
+                                                                 "declaredIn":  "SavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "primitive",
+                                                                                  "type":  "Boolean"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "Outcomes",
+                                                                 "csharpName":  "Outcomes",
+                                                                 "declaredIn":  "SavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "array",
+                                                                                  "type":  "List\u003cString\u003e",
+                                                                                  "item":  {
+                                                                                               "kind":  "primitive",
+                                                                                               "type":  "String"
+                                                                                           }
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "executionSettings",
+                                                                 "csharpName":  "executionSettings",
+                                                                 "declaredIn":  "SavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "object",
+                                                                                  "type":  "RandomExecutionSettings",
+                                                                                  "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "completeOrder",
+                                                                 "csharpName":  "completeOrder",
+                                                                 "declaredIn":  "ReachWaypointsSavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "enum",
+                                                                                  "type":  "CompleteOrder",
+                                                                                  "ref":  "NuclearOption.SavedMission.CompleteOrder"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "completeSomePercent",
+                                                                 "csharpName":  "completeSomePercent",
+                                                                 "declaredIn":  "ReachWaypointsSavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "primitive",
+                                                                                  "type":  "Single"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "completeOnEnterRange",
+                                                                 "csharpName":  "completeOnEnterRange",
+                                                                 "declaredIn":  "ReachWaypointsSavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "primitive",
+                                                                                  "type":  "Boolean"
+                                                                              }
+                                                             },
+                                                             {
+                                                                 "name":  "waypoints",
+                                                                 "csharpName":  "waypoints",
+                                                                 "declaredIn":  "ReachWaypointsSavedObjective",
+                                                                 "typeInfo":  {
+                                                                                  "kind":  "array",
+                                                                                  "type":  "List\u003cSavedWaypoint\u003e",
+                                                                                  "item":  {
+                                                                                               "kind":  "object",
+                                                                                               "type":  "SavedWaypoint",
+                                                                                               "ref":  "NuclearOption.SavedMission.Objectives.SavedWaypoint"
+                                                                                           }
+                                                                              }
+                                                             }
+                                                         ]
+                                          },
+                       "SpotUnit":  {
+                                        "discriminator":  "SpotUnit",
+                                        "enumValue":  8,
+                                        "className":  "SpotUnitSavedObjective",
+                                        "fullName":  "NuclearOption.SavedMission.Objectives.SpotUnitSavedObjective",
+                                        "fields":  [
+                                                       {
+                                                           "name":  "UniqueName",
+                                                           "csharpName":  "UniqueName",
+                                                           "declaredIn":  "SavedObjective",
+                                                           "typeInfo":  {
+                                                                            "kind":  "primitive",
+                                                                            "type":  "String"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "Faction",
+                                                           "csharpName":  "Faction",
+                                                           "declaredIn":  "SavedObjective",
+                                                           "typeInfo":  {
+                                                                            "kind":  "primitive",
+                                                                            "type":  "String"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "DisplayName",
+                                                           "csharpName":  "DisplayName",
+                                                           "declaredIn":  "SavedObjective",
+                                                           "typeInfo":  {
+                                                                            "kind":  "primitive",
+                                                                            "type":  "String"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "Hidden",
+                                                           "csharpName":  "Hidden",
+                                                           "declaredIn":  "SavedObjective",
+                                                           "typeInfo":  {
+                                                                            "kind":  "primitive",
+                                                                            "type":  "Boolean"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "Outcomes",
+                                                           "csharpName":  "Outcomes",
+                                                           "declaredIn":  "SavedObjective",
+                                                           "typeInfo":  {
+                                                                            "kind":  "array",
+                                                                            "type":  "List\u003cString\u003e",
+                                                                            "item":  {
+                                                                                         "kind":  "primitive",
+                                                                                         "type":  "String"
+                                                                                     }
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "executionSettings",
+                                                           "csharpName":  "executionSettings",
+                                                           "declaredIn":  "SavedObjective",
+                                                           "typeInfo":  {
+                                                                            "kind":  "object",
+                                                                            "type":  "RandomExecutionSettings",
+                                                                            "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "completeOrder",
+                                                           "csharpName":  "completeOrder",
+                                                           "declaredIn":  "SpotUnitSavedObjective",
+                                                           "typeInfo":  {
+                                                                            "kind":  "enum",
+                                                                            "type":  "CompleteOrder",
+                                                                            "ref":  "NuclearOption.SavedMission.CompleteOrder"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "completeSomePercent",
+                                                           "csharpName":  "completeSomePercent",
+                                                           "declaredIn":  "SpotUnitSavedObjective",
+                                                           "typeInfo":  {
+                                                                            "kind":  "primitive",
+                                                                            "type":  "Single"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "targetUnits",
+                                                           "csharpName":  "targetUnits",
+                                                           "declaredIn":  "SpotUnitSavedObjective",
+                                                           "typeInfo":  {
+                                                                            "kind":  "array",
+                                                                            "type":  "List\u003cString\u003e",
+                                                                            "item":  {
+                                                                                         "kind":  "primitive",
+                                                                                         "type":  "String"
+                                                                                     }
+                                                                        }
+                                                       }
+                                                   ]
+                                    },
+                       "SuccessfulSortie":  {
+                                                "discriminator":  "SuccessfulSortie",
+                                                "enumValue":  10,
+                                                "className":  "SuccessfulSortieSavedObjective",
+                                                "fullName":  "NuclearOption.SavedMission.Objectives.SuccessfulSortieSavedObjective",
+                                                "fields":  [
+                                                               {
+                                                                   "name":  "UniqueName",
+                                                                   "csharpName":  "UniqueName",
+                                                                   "declaredIn":  "SavedObjective",
+                                                                   "typeInfo":  {
+                                                                                    "kind":  "primitive",
+                                                                                    "type":  "String"
+                                                                                }
+                                                               },
+                                                               {
+                                                                   "name":  "Faction",
+                                                                   "csharpName":  "Faction",
+                                                                   "declaredIn":  "SavedObjective",
+                                                                   "typeInfo":  {
+                                                                                    "kind":  "primitive",
+                                                                                    "type":  "String"
+                                                                                }
+                                                               },
+                                                               {
+                                                                   "name":  "DisplayName",
+                                                                   "csharpName":  "DisplayName",
+                                                                   "declaredIn":  "SavedObjective",
+                                                                   "typeInfo":  {
+                                                                                    "kind":  "primitive",
+                                                                                    "type":  "String"
+                                                                                }
+                                                               },
+                                                               {
+                                                                   "name":  "Hidden",
+                                                                   "csharpName":  "Hidden",
+                                                                   "declaredIn":  "SavedObjective",
+                                                                   "typeInfo":  {
+                                                                                    "kind":  "primitive",
+                                                                                    "type":  "Boolean"
+                                                                                }
+                                                               },
+                                                               {
+                                                                   "name":  "Outcomes",
+                                                                   "csharpName":  "Outcomes",
+                                                                   "declaredIn":  "SavedObjective",
+                                                                   "typeInfo":  {
+                                                                                    "kind":  "array",
+                                                                                    "type":  "List\u003cString\u003e",
+                                                                                    "item":  {
+                                                                                                 "kind":  "primitive",
+                                                                                                 "type":  "String"
+                                                                                             }
+                                                                                }
+                                                               },
+                                                               {
+                                                                   "name":  "executionSettings",
+                                                                   "csharpName":  "executionSettings",
+                                                                   "declaredIn":  "SavedObjective",
+                                                                   "typeInfo":  {
+                                                                                    "kind":  "object",
+                                                                                    "type":  "RandomExecutionSettings",
+                                                                                    "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                                }
+                                                               },
+                                                               {
+                                                                   "name":  "minimumScore",
+                                                                   "csharpName":  "minimumScore",
+                                                                   "declaredIn":  "SuccessfulSortieSavedObjective",
+                                                                   "typeInfo":  {
+                                                                                    "kind":  "primitive",
+                                                                                    "type":  "Single"
+                                                                                }
+                                                               },
+                                                               {
+                                                                   "name":  "additive",
+                                                                   "csharpName":  "additive",
+                                                                   "declaredIn":  "SuccessfulSortieSavedObjective",
+                                                                   "typeInfo":  {
+                                                                                    "kind":  "primitive",
+                                                                                    "type":  "Boolean"
+                                                                                }
+                                                               }
+                                                           ]
+                                            },
+                       "WaitSeconds":  {
+                                           "discriminator":  "WaitSeconds",
+                                           "enumValue":  4,
+                                           "className":  "WaitTimeSavedObjective",
+                                           "fullName":  "NuclearOption.SavedMission.Objectives.WaitTimeSavedObjective",
+                                           "fields":  [
+                                                          {
+                                                              "name":  "UniqueName",
+                                                              "csharpName":  "UniqueName",
+                                                              "declaredIn":  "SavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "Faction",
+                                                              "csharpName":  "Faction",
+                                                              "declaredIn":  "SavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "DisplayName",
+                                                              "csharpName":  "DisplayName",
+                                                              "declaredIn":  "SavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "Hidden",
+                                                              "csharpName":  "Hidden",
+                                                              "declaredIn":  "SavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "Boolean"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "Outcomes",
+                                                              "csharpName":  "Outcomes",
+                                                              "declaredIn":  "SavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "array",
+                                                                               "type":  "List\u003cString\u003e",
+                                                                               "item":  {
+                                                                                            "kind":  "primitive",
+                                                                                            "type":  "String"
+                                                                                        }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "executionSettings",
+                                                              "csharpName":  "executionSettings",
+                                                              "declaredIn":  "SavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "object",
+                                                                               "type":  "RandomExecutionSettings",
+                                                                               "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "seconds",
+                                                              "csharpName":  "seconds",
+                                                              "declaredIn":  "WaitTimeSavedObjective",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "Single"
+                                                                           }
+                                                          }
+                                                      ]
+                                       }
+                   },
+    "referencedTypes":  {
+                            "NuclearOption.SavedMission.RandomExecutionSettings":  {
+                                                                                       "name":  "RandomExecutionSettings",
+                                                                                       "fullName":  "NuclearOption.SavedMission.RandomExecutionSettings",
+                                                                                       "isAbstract":  false,
+                                                                                       "isValueType":  false,
+                                                                                       "baseType":  null,
+                                                                                       "fields":  [
+                                                                                                      {
+                                                                                                          "name":  "executionMode",
+                                                                                                          "csharpName":  "executionMode",
+                                                                                                          "declaredIn":  "RandomExecutionSettings",
+                                                                                                          "typeInfo":  {
+                                                                                                                           "kind":  "enum",
+                                                                                                                           "type":  "ExecutionMode",
+                                                                                                                           "ref":  "NuclearOption.SavedMission.ExecutionMode"
+                                                                                                                       }
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "name":  "minCount",
+                                                                                                          "csharpName":  "minCount",
+                                                                                                          "declaredIn":  "RandomExecutionSettings",
+                                                                                                          "typeInfo":  {
+                                                                                                                           "kind":  "primitive",
+                                                                                                                           "type":  "Int32"
+                                                                                                                       }
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "name":  "maxCount",
+                                                                                                          "csharpName":  "maxCount",
+                                                                                                          "declaredIn":  "RandomExecutionSettings",
+                                                                                                          "typeInfo":  {
+                                                                                                                           "kind":  "primitive",
+                                                                                                                           "type":  "Int32"
+                                                                                                                       }
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "name":  "itemWeights",
+                                                                                                          "csharpName":  "itemWeights",
+                                                                                                          "declaredIn":  "RandomExecutionSettings",
+                                                                                                          "typeInfo":  {
+                                                                                                                           "kind":  "array",
+                                                                                                                           "type":  "List\u003cSingle\u003e",
+                                                                                                                           "item":  {
+                                                                                                                                        "kind":  "primitive",
+                                                                                                                                        "type":  "Single"
+                                                                                                                                    }
+                                                                                                                       }
+                                                                                                      }
+                                                                                                  ]
+                                                                                   },
+                            "NuclearOption.SavedMission.Objectives.SavedReachUnitData":  {
+                                                                                             "name":  "SavedReachUnitData",
+                                                                                             "fullName":  "NuclearOption.SavedMission.Objectives.SavedReachUnitData",
+                                                                                             "isAbstract":  false,
+                                                                                             "isValueType":  false,
+                                                                                             "baseType":  null,
+                                                                                             "fields":  [
+                                                                                                            {
+                                                                                                                "name":  "TargetUnit",
+                                                                                                                "csharpName":  "TargetUnit",
+                                                                                                                "declaredIn":  "SavedReachUnitData",
+                                                                                                                "typeInfo":  {
+                                                                                                                                 "kind":  "primitive",
+                                                                                                                                 "type":  "String"
+                                                                                                                             }
+                                                                                                            },
+                                                                                                            {
+                                                                                                                "name":  "Range",
+                                                                                                                "csharpName":  "Range",
+                                                                                                                "declaredIn":  "SavedReachUnitData",
+                                                                                                                "typeInfo":  {
+                                                                                                                                 "kind":  "primitive",
+                                                                                                                                 "type":  "Single"
+                                                                                                                             }
+                                                                                                            }
+                                                                                                        ]
+                                                                                         },
+                            "NuclearOption.SavedMission.Objectives.SavedWaypoint":  {
+                                                                                        "name":  "SavedWaypoint",
+                                                                                        "fullName":  "NuclearOption.SavedMission.Objectives.SavedWaypoint",
+                                                                                        "isAbstract":  false,
+                                                                                        "isValueType":  false,
+                                                                                        "baseType":  null,
+                                                                                        "fields":  [
+                                                                                                       {
+                                                                                                           "name":  "Position",
+                                                                                                           "csharpName":  "Position",
+                                                                                                           "declaredIn":  "SavedWaypoint",
+                                                                                                           "typeInfo":  {
+                                                                                                                            "kind":  "unity_struct",
+                                                                                                                            "type":  "Vector3",
+                                                                                                                            "fields":  [
+                                                                                                                                           "x",
+                                                                                                                                           "y",
+                                                                                                                                           "z"
+                                                                                                                                       ]
+                                                                                                                        }
+                                                                                                       },
+                                                                                                       {
+                                                                                                           "name":  "Range",
+                                                                                                           "csharpName":  "Range",
+                                                                                                           "declaredIn":  "SavedWaypoint",
+                                                                                                           "typeInfo":  {
+                                                                                                                            "kind":  "primitive",
+                                                                                                                            "type":  "Single"
+                                                                                                                        }
+                                                                                                       }
+                                                                                                   ]
+                                                                                    }
+                        },
+    "referencedEnums":  {
+                            "NuclearOption.SavedMission.ExecutionMode":  {
+                                                                             "name":  "ExecutionMode",
+                                                                             "fullName":  "NuclearOption.SavedMission.ExecutionMode",
+                                                                             "values":  {
+                                                                                            "All":  0,
+                                                                                            "FixedCount":  1,
+                                                                                            "RandomCount":  2,
+                                                                                            "Probabilistic":  3
+                                                                                        }
+                                                                         },
+                            "NuclearOption.SavedMission.CompleteOrder":  {
+                                                                             "name":  "CompleteOrder",
+                                                                             "fullName":  "NuclearOption.SavedMission.CompleteOrder",
+                                                                             "values":  {
+                                                                                            "CompleteAny":  0,
+                                                                                            "CompleteAll":  1,
+                                                                                            "InOrder":  2,
+                                                                                            "CompleteSome":  3
+                                                                                        }
+                                                                         }
+                        }
+}

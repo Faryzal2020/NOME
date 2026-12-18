@@ -6,6 +6,7 @@
   "scripts": {
     "build": "vite build",
     "server": "node server.js",
+    "mcp": "node mcp/server.js",
     "start": "npm run build && npm run server",
     "dev": "concurrently \"vite build --watch\" \"nodemon server.js\""
   },
@@ -17,8 +18,10 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "express": "^4.18.2",
-    "three": "^0.128.0"
+    "three": "^0.128.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.2.2",

@@ -1,0 +1,1745 @@
+{
+    "schemaVersion":  1,
+    "gameBuildHash":  "880a413eebfc",
+    "jsonVersion":  6,
+    "discriminatorField":  "Type",
+    "converter":  "NuclearOption.SavedMission.NewtonsoftHelper+SavedOutcomeJsonConverter",
+    "enumValues":  {
+                       "None":  0,
+                       "StartObjective":  1,
+                       "StopOrCompleteObjective":  2,
+                       "ShowMessage":  3,
+                       "GiveScore":  4,
+                       "SpawnUnit":  5,
+                       "RemoveUnit":  6,
+                       "RevealUnit":  7,
+                       "EndGame":  8,
+                       "ModifyAirbase":  9,
+                       "ModifyEnvironment":  10,
+                       "ModifyFaction":  11,
+                       "ModifyUnit":  12,
+                       "ModifyFactory":  13
+                   },
+    "baseClass":  {
+                      "fullName":  "NuclearOption.SavedMission.SavedOutcome",
+                      "fields":  [
+                                     {
+                                         "name":  "UniqueName",
+                                         "csharpName":  "UniqueName",
+                                         "declaredIn":  "SavedOutcome",
+                                         "typeInfo":  {
+                                                          "kind":  "primitive",
+                                                          "type":  "String"
+                                                      }
+                                     },
+                                     {
+                                         "name":  "executionSettings",
+                                         "csharpName":  "executionSettings",
+                                         "declaredIn":  "SavedOutcome",
+                                         "typeInfo":  {
+                                                          "kind":  "object",
+                                                          "type":  "RandomExecutionSettings",
+                                                          "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                      }
+                                     }
+                                 ]
+                  },
+    "outcomes":  {
+                     "StopOrCompleteObjective":  {
+                                                     "discriminator":  "StopOrCompleteObjective",
+                                                     "enumValue":  2,
+                                                     "inOutcomeTypeEnum":  true,
+                                                     "className":  "CompleteObjectiveSavedOutcome",
+                                                     "fullName":  "NuclearOption.SavedMission.Outcomes.CompleteObjectiveSavedOutcome",
+                                                     "fields":  [
+                                                                    {
+                                                                        "name":  "UniqueName",
+                                                                        "csharpName":  "UniqueName",
+                                                                        "declaredIn":  "SavedOutcome",
+                                                                        "typeInfo":  {
+                                                                                         "kind":  "primitive",
+                                                                                         "type":  "String"
+                                                                                     }
+                                                                    },
+                                                                    {
+                                                                        "name":  "executionSettings",
+                                                                        "csharpName":  "executionSettings",
+                                                                        "declaredIn":  "SavedOutcome",
+                                                                        "typeInfo":  {
+                                                                                         "kind":  "object",
+                                                                                         "type":  "RandomExecutionSettings",
+                                                                                         "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                                     }
+                                                                    },
+                                                                    {
+                                                                        "name":  "options",
+                                                                        "csharpName":  "options",
+                                                                        "declaredIn":  "CompleteObjectiveSavedOutcome",
+                                                                        "typeInfo":  {
+                                                                                         "kind":  "enum",
+                                                                                         "type":  "Options",
+                                                                                         "ref":  "NuclearOption.SavedMission.Outcomes.CompleteObjectiveOutcome+Options"
+                                                                                     }
+                                                                    },
+                                                                    {
+                                                                        "name":  "objectivesToStart",
+                                                                        "csharpName":  "objectivesToStart",
+                                                                        "declaredIn":  "CompleteObjectiveSavedOutcome",
+                                                                        "typeInfo":  {
+                                                                                         "kind":  "array",
+                                                                                         "type":  "List\u003cString\u003e",
+                                                                                         "item":  {
+                                                                                                      "kind":  "primitive",
+                                                                                                      "type":  "String"
+                                                                                                  }
+                                                                                     }
+                                                                    }
+                                                                ]
+                                                 },
+                     "EndGame":  {
+                                     "discriminator":  "EndGame",
+                                     "enumValue":  8,
+                                     "inOutcomeTypeEnum":  true,
+                                     "className":  "EndGameSavedOutcome",
+                                     "fullName":  "NuclearOption.SavedMission.Outcomes.EndGameSavedOutcome",
+                                     "fields":  [
+                                                    {
+                                                        "name":  "UniqueName",
+                                                        "csharpName":  "UniqueName",
+                                                        "declaredIn":  "SavedOutcome",
+                                                        "typeInfo":  {
+                                                                         "kind":  "primitive",
+                                                                         "type":  "String"
+                                                                     }
+                                                    },
+                                                    {
+                                                        "name":  "executionSettings",
+                                                        "csharpName":  "executionSettings",
+                                                        "declaredIn":  "SavedOutcome",
+                                                        "typeInfo":  {
+                                                                         "kind":  "object",
+                                                                         "type":  "RandomExecutionSettings",
+                                                                         "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                     }
+                                                    },
+                                                    {
+                                                        "name":  "endType",
+                                                        "csharpName":  "endType",
+                                                        "declaredIn":  "EndGameSavedOutcome",
+                                                        "typeInfo":  {
+                                                                         "kind":  "enum",
+                                                                         "type":  "EndType",
+                                                                         "ref":  "NuclearOption.SavedMission.Outcomes.EndType"
+                                                                     }
+                                                    },
+                                                    {
+                                                        "name":  "endDelay",
+                                                        "csharpName":  "endDelay",
+                                                        "declaredIn":  "EndGameSavedOutcome",
+                                                        "typeInfo":  {
+                                                                         "kind":  "primitive",
+                                                                         "type":  "Single"
+                                                                     }
+                                                    }
+                                                ]
+                                 },
+                     "GiveScore":  {
+                                       "discriminator":  "GiveScore",
+                                       "enumValue":  4,
+                                       "inOutcomeTypeEnum":  true,
+                                       "className":  "GiveScoreSavedOutcome",
+                                       "fullName":  "NuclearOption.SavedMission.Outcomes.GiveScoreSavedOutcome",
+                                       "fields":  [
+                                                      {
+                                                          "name":  "UniqueName",
+                                                          "csharpName":  "UniqueName",
+                                                          "declaredIn":  "SavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "primitive",
+                                                                           "type":  "String"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "executionSettings",
+                                                          "csharpName":  "executionSettings",
+                                                          "declaredIn":  "SavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "object",
+                                                                           "type":  "RandomExecutionSettings",
+                                                                           "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "bothFactions",
+                                                          "csharpName":  "bothFactions",
+                                                          "declaredIn":  "GiveScoreSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "primitive",
+                                                                           "type":  "Boolean"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "playerFundsType",
+                                                          "csharpName":  "playerFundsType",
+                                                          "declaredIn":  "GiveScoreSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "enum",
+                                                                           "type":  "ChangeType",
+                                                                           "ref":  "NuclearOption.SavedMission.Outcomes.ChangeType"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "playerFunds",
+                                                          "csharpName":  "playerFunds",
+                                                          "declaredIn":  "GiveScoreSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "primitive",
+                                                                           "type":  "Single"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "factionFundsType",
+                                                          "csharpName":  "factionFundsType",
+                                                          "declaredIn":  "GiveScoreSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "enum",
+                                                                           "type":  "ChangeType",
+                                                                           "ref":  "NuclearOption.SavedMission.Outcomes.ChangeType"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "factionFunds",
+                                                          "csharpName":  "factionFunds",
+                                                          "declaredIn":  "GiveScoreSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "primitive",
+                                                                           "type":  "Single"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "playerScoreType",
+                                                          "csharpName":  "playerScoreType",
+                                                          "declaredIn":  "GiveScoreSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "enum",
+                                                                           "type":  "ChangeType",
+                                                                           "ref":  "NuclearOption.SavedMission.Outcomes.ChangeType"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "playerScore",
+                                                          "csharpName":  "playerScore",
+                                                          "declaredIn":  "GiveScoreSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "primitive",
+                                                                           "type":  "Single"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "rankType",
+                                                          "csharpName":  "rankType",
+                                                          "declaredIn":  "GiveScoreSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "enum",
+                                                                           "type":  "ChangeType",
+                                                                           "ref":  "NuclearOption.SavedMission.Outcomes.ChangeType"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "rank",
+                                                          "csharpName":  "rank",
+                                                          "declaredIn":  "GiveScoreSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "primitive",
+                                                                           "type":  "Int32"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "factionScoreType",
+                                                          "csharpName":  "factionScoreType",
+                                                          "declaredIn":  "GiveScoreSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "enum",
+                                                                           "type":  "ChangeType",
+                                                                           "ref":  "NuclearOption.SavedMission.Outcomes.ChangeType"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "factionScore",
+                                                          "csharpName":  "factionScore",
+                                                          "declaredIn":  "GiveScoreSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "primitive",
+                                                                           "type":  "Single"
+                                                                       }
+                                                      }
+                                                  ]
+                                   },
+                     "ModifyAirbase":  {
+                                           "discriminator":  "ModifyAirbase",
+                                           "enumValue":  9,
+                                           "inOutcomeTypeEnum":  true,
+                                           "className":  "ModifyAirbaseSavedOutcome",
+                                           "fullName":  "NuclearOption.SavedMission.Outcomes.ModifyAirbaseSavedOutcome",
+                                           "fields":  [
+                                                          {
+                                                              "name":  "UniqueName",
+                                                              "csharpName":  "UniqueName",
+                                                              "declaredIn":  "SavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "executionSettings",
+                                                              "csharpName":  "executionSettings",
+                                                              "declaredIn":  "SavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "object",
+                                                                               "type":  "RandomExecutionSettings",
+                                                                               "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "airbase",
+                                                              "csharpName":  "airbase",
+                                                              "declaredIn":  "ModifyAirbaseSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "faction",
+                                                              "csharpName":  "faction",
+                                                              "declaredIn":  "ModifyAirbaseSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cString\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "String"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "disabled",
+                                                              "csharpName":  "disabled",
+                                                              "declaredIn":  "ModifyAirbaseSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cBoolean\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Boolean"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "capturable",
+                                                              "csharpName":  "capturable",
+                                                              "declaredIn":  "ModifyAirbaseSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cBoolean\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Boolean"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "captureDefense",
+                                                              "csharpName":  "captureDefense",
+                                                              "declaredIn":  "ModifyAirbaseSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          }
+                                                      ]
+                                       },
+                     "ModifyEnvironment":  {
+                                               "discriminator":  "ModifyEnvironment",
+                                               "enumValue":  10,
+                                               "inOutcomeTypeEnum":  true,
+                                               "className":  "ModifyEnvironmentSavedOutcome",
+                                               "fullName":  "NuclearOption.SavedMission.Outcomes.ModifyEnvironmentSavedOutcome",
+                                               "fields":  [
+                                                              {
+                                                                  "name":  "UniqueName",
+                                                                  "csharpName":  "UniqueName",
+                                                                  "declaredIn":  "SavedOutcome",
+                                                                  "typeInfo":  {
+                                                                                   "kind":  "primitive",
+                                                                                   "type":  "String"
+                                                                               }
+                                                              },
+                                                              {
+                                                                  "name":  "executionSettings",
+                                                                  "csharpName":  "executionSettings",
+                                                                  "declaredIn":  "SavedOutcome",
+                                                                  "typeInfo":  {
+                                                                                   "kind":  "object",
+                                                                                   "type":  "RandomExecutionSettings",
+                                                                                   "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                               }
+                                                              },
+                                                              {
+                                                                  "name":  "timeOfDay",
+                                                                  "csharpName":  "timeOfDay",
+                                                                  "declaredIn":  "ModifyEnvironmentSavedOutcome",
+                                                                  "typeInfo":  {
+                                                                                   "kind":  "override",
+                                                                                   "type":  "Override\u003cSingle\u003e",
+                                                                                   "fields":  {
+                                                                                                  "IsOverride":  {
+                                                                                                                     "kind":  "primitive",
+                                                                                                                     "type":  "Boolean"
+                                                                                                                 },
+                                                                                                  "Value":  {
+                                                                                                                "kind":  "primitive",
+                                                                                                                "type":  "Single"
+                                                                                                            }
+                                                                                              }
+                                                                               }
+                                                              },
+                                                              {
+                                                                  "name":  "weather",
+                                                                  "csharpName":  "weather",
+                                                                  "declaredIn":  "ModifyEnvironmentSavedOutcome",
+                                                                  "typeInfo":  {
+                                                                                   "kind":  "override",
+                                                                                   "type":  "Override\u003cSingle\u003e",
+                                                                                   "fields":  {
+                                                                                                  "IsOverride":  {
+                                                                                                                     "kind":  "primitive",
+                                                                                                                     "type":  "Boolean"
+                                                                                                                 },
+                                                                                                  "Value":  {
+                                                                                                                "kind":  "primitive",
+                                                                                                                "type":  "Single"
+                                                                                                            }
+                                                                                              }
+                                                                               }
+                                                              },
+                                                              {
+                                                                  "name":  "cloudAltitude",
+                                                                  "csharpName":  "cloudAltitude",
+                                                                  "declaredIn":  "ModifyEnvironmentSavedOutcome",
+                                                                  "typeInfo":  {
+                                                                                   "kind":  "override",
+                                                                                   "type":  "Override\u003cSingle\u003e",
+                                                                                   "fields":  {
+                                                                                                  "IsOverride":  {
+                                                                                                                     "kind":  "primitive",
+                                                                                                                     "type":  "Boolean"
+                                                                                                                 },
+                                                                                                  "Value":  {
+                                                                                                                "kind":  "primitive",
+                                                                                                                "type":  "Single"
+                                                                                                            }
+                                                                                              }
+                                                                               }
+                                                              },
+                                                              {
+                                                                  "name":  "windSpeed",
+                                                                  "csharpName":  "windSpeed",
+                                                                  "declaredIn":  "ModifyEnvironmentSavedOutcome",
+                                                                  "typeInfo":  {
+                                                                                   "kind":  "override",
+                                                                                   "type":  "Override\u003cSingle\u003e",
+                                                                                   "fields":  {
+                                                                                                  "IsOverride":  {
+                                                                                                                     "kind":  "primitive",
+                                                                                                                     "type":  "Boolean"
+                                                                                                                 },
+                                                                                                  "Value":  {
+                                                                                                                "kind":  "primitive",
+                                                                                                                "type":  "Single"
+                                                                                                            }
+                                                                                              }
+                                                                               }
+                                                              },
+                                                              {
+                                                                  "name":  "windTurbulence",
+                                                                  "csharpName":  "windTurbulence",
+                                                                  "declaredIn":  "ModifyEnvironmentSavedOutcome",
+                                                                  "typeInfo":  {
+                                                                                   "kind":  "override",
+                                                                                   "type":  "Override\u003cSingle\u003e",
+                                                                                   "fields":  {
+                                                                                                  "IsOverride":  {
+                                                                                                                     "kind":  "primitive",
+                                                                                                                     "type":  "Boolean"
+                                                                                                                 },
+                                                                                                  "Value":  {
+                                                                                                                "kind":  "primitive",
+                                                                                                                "type":  "Single"
+                                                                                                            }
+                                                                                              }
+                                                                               }
+                                                              },
+                                                              {
+                                                                  "name":  "windHeading",
+                                                                  "csharpName":  "windHeading",
+                                                                  "declaredIn":  "ModifyEnvironmentSavedOutcome",
+                                                                  "typeInfo":  {
+                                                                                   "kind":  "override",
+                                                                                   "type":  "Override\u003cSingle\u003e",
+                                                                                   "fields":  {
+                                                                                                  "IsOverride":  {
+                                                                                                                     "kind":  "primitive",
+                                                                                                                     "type":  "Boolean"
+                                                                                                                 },
+                                                                                                  "Value":  {
+                                                                                                                "kind":  "primitive",
+                                                                                                                "type":  "Single"
+                                                                                                            }
+                                                                                              }
+                                                                               }
+                                                              },
+                                                              {
+                                                                  "name":  "changeDelay",
+                                                                  "csharpName":  "changeDelay",
+                                                                  "declaredIn":  "ModifyEnvironmentSavedOutcome",
+                                                                  "typeInfo":  {
+                                                                                   "kind":  "override",
+                                                                                   "type":  "Override\u003cSingle\u003e",
+                                                                                   "fields":  {
+                                                                                                  "IsOverride":  {
+                                                                                                                     "kind":  "primitive",
+                                                                                                                     "type":  "Boolean"
+                                                                                                                 },
+                                                                                                  "Value":  {
+                                                                                                                "kind":  "primitive",
+                                                                                                                "type":  "Single"
+                                                                                                            }
+                                                                                              }
+                                                                               }
+                                                              }
+                                                          ]
+                                           },
+                     "ModifyFaction":  {
+                                           "discriminator":  "ModifyFaction",
+                                           "enumValue":  11,
+                                           "inOutcomeTypeEnum":  true,
+                                           "className":  "ModifyFactionSavedOutcome",
+                                           "fullName":  "NuclearOption.SavedMission.Outcomes.ModifyFactionSavedOutcome",
+                                           "fields":  [
+                                                          {
+                                                              "name":  "UniqueName",
+                                                              "csharpName":  "UniqueName",
+                                                              "declaredIn":  "SavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "executionSettings",
+                                                              "csharpName":  "executionSettings",
+                                                              "declaredIn":  "SavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "object",
+                                                                               "type":  "RandomExecutionSettings",
+                                                                               "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "bothFactions",
+                                                              "csharpName":  "bothFactions",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "Boolean"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "excessFundsThreshold",
+                                                              "csharpName":  "excessFundsThreshold",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "playerJoinAllowance",
+                                                              "csharpName":  "playerJoinAllowance",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "playerTaxRate",
+                                                              "csharpName":  "playerTaxRate",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "regularIncome",
+                                                              "csharpName":  "regularIncome",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "killReward",
+                                                              "csharpName":  "killReward",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "preventDonation",
+                                                              "csharpName":  "preventDonation",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cBoolean\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Boolean"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "aiAircraftLimit",
+                                                              "csharpName":  "aiAircraftLimit",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "reduceAIPerFriendlyPlayer",
+                                                              "csharpName":  "reduceAIPerFriendlyPlayer",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "addAIPerEnemyPlayer",
+                                                              "csharpName":  "addAIPerEnemyPlayer",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "warheadsReserve",
+                                                              "csharpName":  "warheadsReserve",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "reserveAirframes",
+                                                              "csharpName":  "reserveAirframes",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "extraReservesPerPlayer",
+                                                              "csharpName":  "extraReservesPerPlayer",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "reserveVehicles",
+                                                              "csharpName":  "reserveVehicles",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "excessFundsDistributePercent",
+                                                              "csharpName":  "excessFundsDistributePercent",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "preventJoin",
+                                                              "csharpName":  "preventJoin",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cBoolean\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Boolean"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "ignoreCargoSupply",
+                                                              "csharpName":  "ignoreCargoSupply",
+                                                              "declaredIn":  "ModifyFactionSavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cBoolean\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Boolean"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          }
+                                                      ]
+                                       },
+                     "ModifyFactory":  {
+                                           "discriminator":  "ModifyFactory",
+                                           "enumValue":  13,
+                                           "inOutcomeTypeEnum":  true,
+                                           "className":  "ModifyFactorySavedOutcome",
+                                           "fullName":  "NuclearOption.SavedMission.Outcomes.ModifyFactorySavedOutcome",
+                                           "fields":  [
+                                                          {
+                                                              "name":  "UniqueName",
+                                                              "csharpName":  "UniqueName",
+                                                              "declaredIn":  "SavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "primitive",
+                                                                               "type":  "String"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "executionSettings",
+                                                              "csharpName":  "executionSettings",
+                                                              "declaredIn":  "SavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "object",
+                                                                               "type":  "RandomExecutionSettings",
+                                                                               "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "UnitsToModify",
+                                                              "csharpName":  "UnitsToModify",
+                                                              "declaredIn":  "ModifyFactorySavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "array",
+                                                                               "type":  "List\u003cString\u003e",
+                                                                               "item":  {
+                                                                                            "kind":  "primitive",
+                                                                                            "type":  "String"
+                                                                                        }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "productionType",
+                                                              "csharpName":  "productionType",
+                                                              "declaredIn":  "ModifyFactorySavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cString\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "String"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "productionTime",
+                                                              "csharpName":  "productionTime",
+                                                              "declaredIn":  "ModifyFactorySavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "override",
+                                                                               "type":  "Override\u003cSingle\u003e",
+                                                                               "fields":  {
+                                                                                              "IsOverride":  {
+                                                                                                                 "kind":  "primitive",
+                                                                                                                 "type":  "Boolean"
+                                                                                                             },
+                                                                                              "Value":  {
+                                                                                                            "kind":  "primitive",
+                                                                                                            "type":  "Single"
+                                                                                                        }
+                                                                                          }
+                                                                           }
+                                                          },
+                                                          {
+                                                              "name":  "productionChangeType",
+                                                              "csharpName":  "productionChangeType",
+                                                              "declaredIn":  "ModifyFactorySavedOutcome",
+                                                              "typeInfo":  {
+                                                                               "kind":  "enum",
+                                                                               "type":  "ChangeType",
+                                                                               "ref":  "NuclearOption.SavedMission.Outcomes.ChangeType"
+                                                                           }
+                                                          }
+                                                      ]
+                                       },
+                     "ModifyUnitGroupSavedOutcome":  {
+                                                         "discriminator":  null,
+                                                         "enumValue":  null,
+                                                         "inOutcomeTypeEnum":  false,
+                                                         "className":  "ModifyUnitGroupSavedOutcome",
+                                                         "fullName":  "NuclearOption.SavedMission.Outcomes.ModifyUnitGroupSavedOutcome",
+                                                         "fields":  [
+                                                                        {
+                                                                            "name":  "UniqueName",
+                                                                            "csharpName":  "UniqueName",
+                                                                            "declaredIn":  "SavedOutcome",
+                                                                            "typeInfo":  {
+                                                                                             "kind":  "primitive",
+                                                                                             "type":  "String"
+                                                                                         }
+                                                                        },
+                                                                        {
+                                                                            "name":  "executionSettings",
+                                                                            "csharpName":  "executionSettings",
+                                                                            "declaredIn":  "SavedOutcome",
+                                                                            "typeInfo":  {
+                                                                                             "kind":  "object",
+                                                                                             "type":  "RandomExecutionSettings",
+                                                                                             "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                                         }
+                                                                        },
+                                                                        {
+                                                                            "name":  "groupName",
+                                                                            "csharpName":  "groupName",
+                                                                            "declaredIn":  "ModifyUnitGroupSavedOutcome",
+                                                                            "typeInfo":  {
+                                                                                             "kind":  "primitive",
+                                                                                             "type":  "String"
+                                                                                         }
+                                                                        },
+                                                                        {
+                                                                            "name":  "displayName",
+                                                                            "csharpName":  "displayName",
+                                                                            "declaredIn":  "ModifyUnitGroupSavedOutcome",
+                                                                            "typeInfo":  {
+                                                                                             "kind":  "override",
+                                                                                             "type":  "Override\u003cString\u003e",
+                                                                                             "fields":  {
+                                                                                                            "IsOverride":  {
+                                                                                                                               "kind":  "primitive",
+                                                                                                                               "type":  "Boolean"
+                                                                                                                           },
+                                                                                                            "Value":  {
+                                                                                                                          "kind":  "primitive",
+                                                                                                                          "type":  "String"
+                                                                                                                      }
+                                                                                                        }
+                                                                                         }
+                                                                        },
+                                                                        {
+                                                                            "name":  "groupLeader",
+                                                                            "csharpName":  "groupLeader",
+                                                                            "declaredIn":  "ModifyUnitGroupSavedOutcome",
+                                                                            "typeInfo":  {
+                                                                                             "kind":  "override",
+                                                                                             "type":  "Override\u003cString\u003e",
+                                                                                             "fields":  {
+                                                                                                            "IsOverride":  {
+                                                                                                                               "kind":  "primitive",
+                                                                                                                               "type":  "Boolean"
+                                                                                                                           },
+                                                                                                            "Value":  {
+                                                                                                                          "kind":  "primitive",
+                                                                                                                          "type":  "String"
+                                                                                                                      }
+                                                                                                        }
+                                                                                         }
+                                                                        },
+                                                                        {
+                                                                            "name":  "shape",
+                                                                            "csharpName":  "shape",
+                                                                            "declaredIn":  "ModifyUnitGroupSavedOutcome",
+                                                                            "typeInfo":  {
+                                                                                             "kind":  "override",
+                                                                                             "type":  "Override\u003cFormationShape\u003e",
+                                                                                             "fields":  {
+                                                                                                            "IsOverride":  {
+                                                                                                                               "kind":  "primitive",
+                                                                                                                               "type":  "Boolean"
+                                                                                                                           },
+                                                                                                            "Value":  {
+                                                                                                                          "kind":  "enum",
+                                                                                                                          "type":  "FormationShape",
+                                                                                                                          "ref":  "FormationShape"
+                                                                                                                      }
+                                                                                                        }
+                                                                                         }
+                                                                        },
+                                                                        {
+                                                                            "name":  "spacing",
+                                                                            "csharpName":  "spacing",
+                                                                            "declaredIn":  "ModifyUnitGroupSavedOutcome",
+                                                                            "typeInfo":  {
+                                                                                             "kind":  "override",
+                                                                                             "type":  "Override\u003cSingle\u003e",
+                                                                                             "fields":  {
+                                                                                                            "IsOverride":  {
+                                                                                                                               "kind":  "primitive",
+                                                                                                                               "type":  "Boolean"
+                                                                                                                           },
+                                                                                                            "Value":  {
+                                                                                                                          "kind":  "primitive",
+                                                                                                                          "type":  "Single"
+                                                                                                                      }
+                                                                                                        }
+                                                                                         }
+                                                                        }
+                                                                    ]
+                                                     },
+                     "ModifyUnit":  {
+                                        "discriminator":  "ModifyUnit",
+                                        "enumValue":  12,
+                                        "inOutcomeTypeEnum":  true,
+                                        "className":  "ModifyUnitSavedOutcome",
+                                        "fullName":  "NuclearOption.SavedMission.Outcomes.ModifyUnitSavedOutcome",
+                                        "fields":  [
+                                                       {
+                                                           "name":  "UniqueName",
+                                                           "csharpName":  "UniqueName",
+                                                           "declaredIn":  "SavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "primitive",
+                                                                            "type":  "String"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "executionSettings",
+                                                           "csharpName":  "executionSettings",
+                                                           "declaredIn":  "SavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "object",
+                                                                            "type":  "RandomExecutionSettings",
+                                                                            "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "UnitsToModify",
+                                                           "csharpName":  "UnitsToModify",
+                                                           "declaredIn":  "ModifyUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "array",
+                                                                            "type":  "List\u003cString\u003e",
+                                                                            "item":  {
+                                                                                         "kind":  "primitive",
+                                                                                         "type":  "String"
+                                                                                     }
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "GroupsToModify",
+                                                           "csharpName":  "GroupsToModify",
+                                                           "declaredIn":  "ModifyUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "array",
+                                                                            "type":  "List\u003cString\u003e",
+                                                                            "item":  {
+                                                                                         "kind":  "primitive",
+                                                                                         "type":  "String"
+                                                                                     }
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "groupExecutionSettings",
+                                                           "csharpName":  "groupExecutionSettings",
+                                                           "declaredIn":  "ModifyUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "object",
+                                                                            "type":  "RandomExecutionSettings",
+                                                                            "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "faction",
+                                                           "csharpName":  "faction",
+                                                           "declaredIn":  "ModifyUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "override",
+                                                                            "type":  "Override\u003cString\u003e",
+                                                                            "fields":  {
+                                                                                           "IsOverride":  {
+                                                                                                              "kind":  "primitive",
+                                                                                                              "type":  "Boolean"
+                                                                                                          },
+                                                                                           "Value":  {
+                                                                                                         "kind":  "primitive",
+                                                                                                         "type":  "String"
+                                                                                                     }
+                                                                                       }
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "group",
+                                                           "csharpName":  "group",
+                                                           "declaredIn":  "ModifyUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "override",
+                                                                            "type":  "Override\u003cString\u003e",
+                                                                            "fields":  {
+                                                                                           "IsOverride":  {
+                                                                                                              "kind":  "primitive",
+                                                                                                              "type":  "Boolean"
+                                                                                                          },
+                                                                                           "Value":  {
+                                                                                                         "kind":  "primitive",
+                                                                                                         "type":  "String"
+                                                                                                     }
+                                                                                       }
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "ammoLevel",
+                                                           "csharpName":  "ammoLevel",
+                                                           "declaredIn":  "ModifyUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "override",
+                                                                            "type":  "Override\u003cSingle\u003e",
+                                                                            "fields":  {
+                                                                                           "IsOverride":  {
+                                                                                                              "kind":  "primitive",
+                                                                                                              "type":  "Boolean"
+                                                                                                          },
+                                                                                           "Value":  {
+                                                                                                         "kind":  "primitive",
+                                                                                                         "type":  "Single"
+                                                                                                     }
+                                                                                       }
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "skillLevel",
+                                                           "csharpName":  "skillLevel",
+                                                           "declaredIn":  "ModifyUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "override",
+                                                                            "type":  "Override\u003cSingle\u003e",
+                                                                            "fields":  {
+                                                                                           "IsOverride":  {
+                                                                                                              "kind":  "primitive",
+                                                                                                              "type":  "Boolean"
+                                                                                                          },
+                                                                                           "Value":  {
+                                                                                                         "kind":  "primitive",
+                                                                                                         "type":  "Single"
+                                                                                                     }
+                                                                                       }
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "braveryLevel",
+                                                           "csharpName":  "braveryLevel",
+                                                           "declaredIn":  "ModifyUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "override",
+                                                                            "type":  "Override\u003cSingle\u003e",
+                                                                            "fields":  {
+                                                                                           "IsOverride":  {
+                                                                                                              "kind":  "primitive",
+                                                                                                              "type":  "Boolean"
+                                                                                                          },
+                                                                                           "Value":  {
+                                                                                                         "kind":  "primitive",
+                                                                                                         "type":  "Single"
+                                                                                                     }
+                                                                                       }
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "captureStrength",
+                                                           "csharpName":  "captureStrength",
+                                                           "declaredIn":  "ModifyUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "override",
+                                                                            "type":  "Override\u003cSingle\u003e",
+                                                                            "fields":  {
+                                                                                           "IsOverride":  {
+                                                                                                              "kind":  "primitive",
+                                                                                                              "type":  "Boolean"
+                                                                                                          },
+                                                                                           "Value":  {
+                                                                                                         "kind":  "primitive",
+                                                                                                         "type":  "Single"
+                                                                                                     }
+                                                                                       }
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "captureDefense",
+                                                           "csharpName":  "captureDefense",
+                                                           "declaredIn":  "ModifyUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "override",
+                                                                            "type":  "Override\u003cSingle\u003e",
+                                                                            "fields":  {
+                                                                                           "IsOverride":  {
+                                                                                                              "kind":  "primitive",
+                                                                                                              "type":  "Boolean"
+                                                                                                          },
+                                                                                           "Value":  {
+                                                                                                         "kind":  "primitive",
+                                                                                                         "type":  "Single"
+                                                                                                     }
+                                                                                       }
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "indestructible",
+                                                           "csharpName":  "indestructible",
+                                                           "declaredIn":  "ModifyUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "override",
+                                                                            "type":  "Override\u003cBoolean\u003e",
+                                                                            "fields":  {
+                                                                                           "IsOverride":  {
+                                                                                                              "kind":  "primitive",
+                                                                                                              "type":  "Boolean"
+                                                                                                          },
+                                                                                           "Value":  {
+                                                                                                         "kind":  "primitive",
+                                                                                                         "type":  "Boolean"
+                                                                                                     }
+                                                                                       }
+                                                                        }
+                                                       }
+                                                   ]
+                                    },
+                     "None":  {
+                                  "discriminator":  "None",
+                                  "enumValue":  0,
+                                  "inOutcomeTypeEnum":  true,
+                                  "className":  "NoSavedOutcome",
+                                  "fullName":  "NuclearOption.SavedMission.Outcomes.NoSavedOutcome",
+                                  "fields":  [
+                                                 {
+                                                     "name":  "UniqueName",
+                                                     "csharpName":  "UniqueName",
+                                                     "declaredIn":  "SavedOutcome",
+                                                     "typeInfo":  {
+                                                                      "kind":  "primitive",
+                                                                      "type":  "String"
+                                                                  }
+                                                 },
+                                                 {
+                                                     "name":  "executionSettings",
+                                                     "csharpName":  "executionSettings",
+                                                     "declaredIn":  "SavedOutcome",
+                                                     "typeInfo":  {
+                                                                      "kind":  "object",
+                                                                      "type":  "RandomExecutionSettings",
+                                                                      "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                  }
+                                                 }
+                                             ]
+                              },
+                     "RemoveUnit":  {
+                                        "discriminator":  "RemoveUnit",
+                                        "enumValue":  6,
+                                        "inOutcomeTypeEnum":  true,
+                                        "className":  "RemoveUnitSavedOutcome",
+                                        "fullName":  "NuclearOption.SavedMission.Outcomes.RemoveUnitSavedOutcome",
+                                        "fields":  [
+                                                       {
+                                                           "name":  "UniqueName",
+                                                           "csharpName":  "UniqueName",
+                                                           "declaredIn":  "SavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "primitive",
+                                                                            "type":  "String"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "executionSettings",
+                                                           "csharpName":  "executionSettings",
+                                                           "declaredIn":  "SavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "object",
+                                                                            "type":  "RandomExecutionSettings",
+                                                                            "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "UnitsToRemove",
+                                                           "csharpName":  "UnitsToRemove",
+                                                           "declaredIn":  "RemoveUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "array",
+                                                                            "type":  "List\u003cString\u003e",
+                                                                            "item":  {
+                                                                                         "kind":  "primitive",
+                                                                                         "type":  "String"
+                                                                                     }
+                                                                        }
+                                                       }
+                                                   ]
+                                    },
+                     "RestrictionSavedOutcome":  {
+                                                     "discriminator":  null,
+                                                     "enumValue":  null,
+                                                     "inOutcomeTypeEnum":  false,
+                                                     "className":  "RestrictionSavedOutcome",
+                                                     "fullName":  "NuclearOption.SavedMission.Outcomes.RestrictionSavedOutcome",
+                                                     "fields":  [
+                                                                    {
+                                                                        "name":  "UniqueName",
+                                                                        "csharpName":  "UniqueName",
+                                                                        "declaredIn":  "SavedOutcome",
+                                                                        "typeInfo":  {
+                                                                                         "kind":  "primitive",
+                                                                                         "type":  "String"
+                                                                                     }
+                                                                    },
+                                                                    {
+                                                                        "name":  "executionSettings",
+                                                                        "csharpName":  "executionSettings",
+                                                                        "declaredIn":  "SavedOutcome",
+                                                                        "typeInfo":  {
+                                                                                         "kind":  "object",
+                                                                                         "type":  "RandomExecutionSettings",
+                                                                                         "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                                     }
+                                                                    },
+                                                                    {
+                                                                        "name":  "endType",
+                                                                        "csharpName":  "endType",
+                                                                        "declaredIn":  "RestrictionSavedOutcome",
+                                                                        "typeInfo":  {
+                                                                                         "kind":  "enum",
+                                                                                         "type":  "Change",
+                                                                                         "ref":  "NuclearOption.SavedMission.Outcomes.RestrictionOutcome+Change"
+                                                                                     }
+                                                                    },
+                                                                    {
+                                                                        "name":  "restrictionNames",
+                                                                        "csharpName":  "restrictionNames",
+                                                                        "declaredIn":  "RestrictionSavedOutcome",
+                                                                        "typeInfo":  {
+                                                                                         "kind":  "array",
+                                                                                         "type":  "List\u003cString\u003e",
+                                                                                         "item":  {
+                                                                                                      "kind":  "primitive",
+                                                                                                      "type":  "String"
+                                                                                                  }
+                                                                                     }
+                                                                    }
+                                                                ]
+                                                 },
+                     "RevealUnit":  {
+                                        "discriminator":  "RevealUnit",
+                                        "enumValue":  7,
+                                        "inOutcomeTypeEnum":  true,
+                                        "className":  "RevealUnitSavedOutcome",
+                                        "fullName":  "NuclearOption.SavedMission.Outcomes.RevealUnitSavedOutcome",
+                                        "fields":  [
+                                                       {
+                                                           "name":  "UniqueName",
+                                                           "csharpName":  "UniqueName",
+                                                           "declaredIn":  "SavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "primitive",
+                                                                            "type":  "String"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "executionSettings",
+                                                           "csharpName":  "executionSettings",
+                                                           "declaredIn":  "SavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "object",
+                                                                            "type":  "RandomExecutionSettings",
+                                                                            "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                        }
+                                                       },
+                                                       {
+                                                           "name":  "UnitsToReveal",
+                                                           "csharpName":  "UnitsToReveal",
+                                                           "declaredIn":  "RevealUnitSavedOutcome",
+                                                           "typeInfo":  {
+                                                                            "kind":  "array",
+                                                                            "type":  "List\u003cString\u003e",
+                                                                            "item":  {
+                                                                                         "kind":  "primitive",
+                                                                                         "type":  "String"
+                                                                                     }
+                                                                        }
+                                                       }
+                                                   ]
+                                    },
+                     "ShowMessage":  {
+                                         "discriminator":  "ShowMessage",
+                                         "enumValue":  3,
+                                         "inOutcomeTypeEnum":  true,
+                                         "className":  "ShowMessageSavedOutcome",
+                                         "fullName":  "NuclearOption.SavedMission.Outcomes.ShowMessageSavedOutcome",
+                                         "fields":  [
+                                                        {
+                                                            "name":  "UniqueName",
+                                                            "csharpName":  "UniqueName",
+                                                            "declaredIn":  "SavedOutcome",
+                                                            "typeInfo":  {
+                                                                             "kind":  "primitive",
+                                                                             "type":  "String"
+                                                                         }
+                                                        },
+                                                        {
+                                                            "name":  "executionSettings",
+                                                            "csharpName":  "executionSettings",
+                                                            "declaredIn":  "SavedOutcome",
+                                                            "typeInfo":  {
+                                                                             "kind":  "object",
+                                                                             "type":  "RandomExecutionSettings",
+                                                                             "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                         }
+                                                        },
+                                                        {
+                                                            "name":  "Message",
+                                                            "csharpName":  "Message",
+                                                            "declaredIn":  "ShowMessageSavedOutcome",
+                                                            "typeInfo":  {
+                                                                             "kind":  "primitive",
+                                                                             "type":  "String"
+                                                                         }
+                                                        },
+                                                        {
+                                                            "name":  "PlaySound",
+                                                            "csharpName":  "PlaySound",
+                                                            "declaredIn":  "ShowMessageSavedOutcome",
+                                                            "typeInfo":  {
+                                                                             "kind":  "primitive",
+                                                                             "type":  "Boolean"
+                                                                         }
+                                                        },
+                                                        {
+                                                            "name":  "ObjectiveFactionOnly",
+                                                            "csharpName":  "ObjectiveFactionOnly",
+                                                            "declaredIn":  "ShowMessageSavedOutcome",
+                                                            "typeInfo":  {
+                                                                             "kind":  "primitive",
+                                                                             "type":  "Boolean"
+                                                                         }
+                                                        }
+                                                    ]
+                                     },
+                     "SpawnUnit":  {
+                                       "discriminator":  "SpawnUnit",
+                                       "enumValue":  5,
+                                       "inOutcomeTypeEnum":  true,
+                                       "className":  "SpawnUnitSavedOutcome",
+                                       "fullName":  "NuclearOption.SavedMission.Outcomes.SpawnUnitSavedOutcome",
+                                       "fields":  [
+                                                      {
+                                                          "name":  "UniqueName",
+                                                          "csharpName":  "UniqueName",
+                                                          "declaredIn":  "SavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "primitive",
+                                                                           "type":  "String"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "executionSettings",
+                                                          "csharpName":  "executionSettings",
+                                                          "declaredIn":  "SavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "object",
+                                                                           "type":  "RandomExecutionSettings",
+                                                                           "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "UnitsToSpawn",
+                                                          "csharpName":  "UnitsToSpawn",
+                                                          "declaredIn":  "SpawnUnitSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "array",
+                                                                           "type":  "List\u003cString\u003e",
+                                                                           "item":  {
+                                                                                        "kind":  "primitive",
+                                                                                        "type":  "String"
+                                                                                    }
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "GroupsToSpawn",
+                                                          "csharpName":  "GroupsToSpawn",
+                                                          "declaredIn":  "SpawnUnitSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "array",
+                                                                           "type":  "List\u003cString\u003e",
+                                                                           "item":  {
+                                                                                        "kind":  "primitive",
+                                                                                        "type":  "String"
+                                                                                    }
+                                                                       }
+                                                      },
+                                                      {
+                                                          "name":  "groupExecutionSettings",
+                                                          "csharpName":  "groupExecutionSettings",
+                                                          "declaredIn":  "SpawnUnitSavedOutcome",
+                                                          "typeInfo":  {
+                                                                           "kind":  "object",
+                                                                           "type":  "RandomExecutionSettings",
+                                                                           "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                       }
+                                                      }
+                                                  ]
+                                   },
+                     "StartObjective":  {
+                                            "discriminator":  "StartObjective",
+                                            "enumValue":  1,
+                                            "inOutcomeTypeEnum":  true,
+                                            "className":  "StartObjectiveSavedOutcome",
+                                            "fullName":  "NuclearOption.SavedMission.Outcomes.StartObjectiveSavedOutcome",
+                                            "fields":  [
+                                                           {
+                                                               "name":  "UniqueName",
+                                                               "csharpName":  "UniqueName",
+                                                               "declaredIn":  "SavedOutcome",
+                                                               "typeInfo":  {
+                                                                                "kind":  "primitive",
+                                                                                "type":  "String"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "executionSettings",
+                                                               "csharpName":  "executionSettings",
+                                                               "declaredIn":  "SavedOutcome",
+                                                               "typeInfo":  {
+                                                                                "kind":  "object",
+                                                                                "type":  "RandomExecutionSettings",
+                                                                                "ref":  "NuclearOption.SavedMission.RandomExecutionSettings"
+                                                                            }
+                                                           },
+                                                           {
+                                                               "name":  "objectivesToStart",
+                                                               "csharpName":  "objectivesToStart",
+                                                               "declaredIn":  "StartObjectiveSavedOutcome",
+                                                               "typeInfo":  {
+                                                                                "kind":  "array",
+                                                                                "type":  "List\u003cString\u003e",
+                                                                                "item":  {
+                                                                                             "kind":  "primitive",
+                                                                                             "type":  "String"
+                                                                                         }
+                                                                            }
+                                                           }
+                                                       ]
+                                        }
+                 },
+    "referencedTypes":  {
+                            "NuclearOption.SavedMission.RandomExecutionSettings":  {
+                                                                                       "name":  "RandomExecutionSettings",
+                                                                                       "fullName":  "NuclearOption.SavedMission.RandomExecutionSettings",
+                                                                                       "isAbstract":  false,
+                                                                                       "isValueType":  false,
+                                                                                       "baseType":  null,
+                                                                                       "fields":  [
+                                                                                                      {
+                                                                                                          "name":  "executionMode",
+                                                                                                          "csharpName":  "executionMode",
+                                                                                                          "declaredIn":  "RandomExecutionSettings",
+                                                                                                          "typeInfo":  {
+                                                                                                                           "kind":  "enum",
+                                                                                                                           "type":  "ExecutionMode",
+                                                                                                                           "ref":  "NuclearOption.SavedMission.ExecutionMode"
+                                                                                                                       }
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "name":  "minCount",
+                                                                                                          "csharpName":  "minCount",
+                                                                                                          "declaredIn":  "RandomExecutionSettings",
+                                                                                                          "typeInfo":  {
+                                                                                                                           "kind":  "primitive",
+                                                                                                                           "type":  "Int32"
+                                                                                                                       }
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "name":  "maxCount",
+                                                                                                          "csharpName":  "maxCount",
+                                                                                                          "declaredIn":  "RandomExecutionSettings",
+                                                                                                          "typeInfo":  {
+                                                                                                                           "kind":  "primitive",
+                                                                                                                           "type":  "Int32"
+                                                                                                                       }
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "name":  "itemWeights",
+                                                                                                          "csharpName":  "itemWeights",
+                                                                                                          "declaredIn":  "RandomExecutionSettings",
+                                                                                                          "typeInfo":  {
+                                                                                                                           "kind":  "array",
+                                                                                                                           "type":  "List\u003cSingle\u003e",
+                                                                                                                           "item":  {
+                                                                                                                                        "kind":  "primitive",
+                                                                                                                                        "type":  "Single"
+                                                                                                                                    }
+                                                                                                                       }
+                                                                                                      }
+                                                                                                  ]
+                                                                                   }
+                        },
+    "referencedEnums":  {
+                            "NuclearOption.SavedMission.ExecutionMode":  {
+                                                                             "name":  "ExecutionMode",
+                                                                             "fullName":  "NuclearOption.SavedMission.ExecutionMode",
+                                                                             "values":  {
+                                                                                            "All":  0,
+                                                                                            "FixedCount":  1,
+                                                                                            "RandomCount":  2,
+                                                                                            "Probabilistic":  3
+                                                                                        }
+                                                                         },
+                            "NuclearOption.SavedMission.Outcomes.CompleteObjectiveOutcome+Options":  {
+                                                                                                         "name":  "Options",
+                                                                                                         "fullName":  "NuclearOption.SavedMission.Outcomes.CompleteObjectiveOutcome+Options",
+                                                                                                         "values":  {
+                                                                                                                        "Stop":  0,
+                                                                                                                        "Complete":  1
+                                                                                                                    }
+                                                                                                     },
+                            "NuclearOption.SavedMission.Outcomes.EndType":  {
+                                                                                "name":  "EndType",
+                                                                                "fullName":  "NuclearOption.SavedMission.Outcomes.EndType",
+                                                                                "values":  {
+                                                                                               "Victory":  0,
+                                                                                               "Defeat":  1
+                                                                                           }
+                                                                            },
+                            "NuclearOption.SavedMission.Outcomes.ChangeType":  {
+                                                                                   "name":  "ChangeType",
+                                                                                   "fullName":  "NuclearOption.SavedMission.Outcomes.ChangeType",
+                                                                                   "values":  {
+                                                                                                  "Add":  0,
+                                                                                                  "Subtract":  1,
+                                                                                                  "Multiply":  2,
+                                                                                                  "Divide":  3,
+                                                                                                  "Set":  4
+                                                                                              }
+                                                                               },
+                            "FormationShape":  {
+                                                   "name":  "FormationShape",
+                                                   "fullName":  "FormationShape",
+                                                   "values":  {
+                                                                  "None":  0,
+                                                                  "Rings":  1,
+                                                                  "Column":  2,
+                                                                  "Box":  3,
+                                                                  "Defensive":  4,
+                                                                  "Offensive":  5
+                                                              }
+                                               },
+                            "NuclearOption.SavedMission.Outcomes.RestrictionOutcome+Change":  {
+                                                                                                  "name":  "Change",
+                                                                                                  "fullName":  "NuclearOption.SavedMission.Outcomes.RestrictionOutcome+Change",
+                                                                                                  "values":  {
+                                                                                                                 "Add":  0,
+                                                                                                                 "Remove":  1
+                                                                                                             }
+                                                                                              }
+                        }
+}
