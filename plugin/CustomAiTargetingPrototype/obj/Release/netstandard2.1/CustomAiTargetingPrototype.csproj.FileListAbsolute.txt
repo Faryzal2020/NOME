@@ -1,0 +1,11 @@
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\CustomAiTargetingPrototype\bin\Release\netstandard2.1\CustomAiTargetingPrototype.deps.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\CustomAiTargetingPrototype\bin\Release\netstandard2.1\CustomAiTargetingPrototype.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\CustomAiTargetingPrototype\bin\Release\netstandard2.1\CustomAiTargetingPrototype.pdb
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\CustomAiTargetingPrototype\obj\Release\netstandard2.1\CustomAiTargetingPrototype.csproj.AssemblyReference.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\CustomAiTargetingPrototype\obj\Release\netstandard2.1\CustomAiTargetingPrototype.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\CustomAiTargetingPrototype\obj\Release\netstandard2.1\CustomAiTargetingPrototype.AssemblyInfoInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\CustomAiTargetingPrototype\obj\Release\netstandard2.1\CustomAiTargetingPrototype.AssemblyInfo.cs
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\CustomAiTargetingPrototype\obj\Release\netstandard2.1\CustomAiTargetingPrototype.csproj.CoreCompileInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\CustomAiTargetingPrototype\obj\Release\netstandard2.1\CustomAiTargetingPrototype.sourcelink.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\CustomAiTargetingPrototype\obj\Release\netstandard2.1\CustomAiTargetingPrototype.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\CustomAiTargetingPrototype\obj\Release\netstandard2.1\CustomAiTargetingPrototype.pdb

@@ -1,0 +1,20 @@
+{
+  "missionName": "Example Bomber Strike",
+  "directives": [
+    {
+      "id": "bomber-flight-north-airfield",
+      "unitNames": ["Darkreach_1"],
+      "groupNames": ["BomberFlightAlpha"],
+      "targets": [
+        "airbase:NorthAirbase",
+        "FallbackTargetBuilding"
+      ],
+      "preBriefedIntel": true,
+      "ignoreAlliedSaturation": true,
+      "ignoreThreatAvoidance": false,
+      "minIngressAltitude": 4000,
+      "releaseDistance": 6000,
+      "fallbackToVanilla": true
+    }
+  ]
+}

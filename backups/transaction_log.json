@@ -28,5 +28,17 @@
     "backupPath": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Inferno Standoff as BDF_backup_2026-12-18T13-38-27-722Z.json",
     "changeDescription": "Add Larix 5x5 C-75 Mercator cargo vehicle factory grid (400s), 10-min SW 10x Hammerhead UCAV AA formation spawn at 5km, 6 Primeva vehicle depots, and 22 Primeva vehicle factories",
     "fileSize": 278779
+  },
+  {
+    "timestamp": "2026-12-24T20:04:18.292Z",
+    "backupPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Archipelago Invasion as PALA_backup_2026-12-24T20-04-18-288Z.json",
+    "changeDescription": "Option 2: Support Case B early NW Airbase capture cleanly and lock NW Airbase during SubObjective1 detonation to prevent Case C",
+    "fileSize": 2142465
+  },
+  {
+    "timestamp": "2026-12-24T20:15:06.332Z",
+    "backupPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Archipelago Invasion as PALA_backup_2026-12-24T20-15-06-329Z.json",
+    "changeDescription": "Defer 47 distant BDF ships (42-169km from NW Airbase) to spawn via Spawn_BDF_DistantFleets upon PALA NW Airbase Capture First",
+    "fileSize": 2144712
   }
 ]
