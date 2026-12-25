@@ -1,0 +1,11 @@
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\JobManagerGuardPlugin\obj\Release\netstandard2.1\JobManagerGuardPlugin.csproj.AssemblyReference.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\JobManagerGuardPlugin\obj\Release\netstandard2.1\JobManagerGuardPlugin.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\JobManagerGuardPlugin\obj\Release\netstandard2.1\JobManagerGuardPlugin.AssemblyInfoInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\JobManagerGuardPlugin\obj\Release\netstandard2.1\JobManagerGuardPlugin.AssemblyInfo.cs
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\JobManagerGuardPlugin\obj\Release\netstandard2.1\JobManagerGuardPlugin.csproj.CoreCompileInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\JobManagerGuardPlugin\obj\Release\netstandard2.1\JobManagerGuardPlugin.sourcelink.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\JobManagerGuardPlugin\bin\Release\netstandard2.1\JobManagerGuardPlugin.deps.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\JobManagerGuardPlugin\bin\Release\netstandard2.1\JobManagerGuardPlugin.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\JobManagerGuardPlugin\bin\Release\netstandard2.1\JobManagerGuardPlugin.pdb
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\JobManagerGuardPlugin\obj\Release\netstandard2.1\JobManagerGuardPlugin.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\JobManagerGuardPlugin\obj\Release\netstandard2.1\JobManagerGuardPlugin.pdb

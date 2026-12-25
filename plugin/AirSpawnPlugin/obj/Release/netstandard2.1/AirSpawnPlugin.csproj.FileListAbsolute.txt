@@ -1,0 +1,11 @@
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSpawnPlugin\obj\Release\netstandard2.1\AirSpawnPlugin.csproj.AssemblyReference.cache
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSpawnPlugin\obj\Release\netstandard2.1\AirSpawnPlugin.GeneratedMSBuildEditorConfig.editorconfig
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSpawnPlugin\obj\Release\netstandard2.1\AirSpawnPlugin.AssemblyInfoInputs.cache
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSpawnPlugin\obj\Release\netstandard2.1\AirSpawnPlugin.AssemblyInfo.cs
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSpawnPlugin\obj\Release\netstandard2.1\AirSpawnPlugin.csproj.CoreCompileInputs.cache
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSpawnPlugin\obj\Release\netstandard2.1\AirSpawnPlugin.sourcelink.json
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSpawnPlugin\bin\Release\netstandard2.1\AirSpawnPlugin.deps.json
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSpawnPlugin\bin\Release\netstandard2.1\AirSpawnPlugin.dll
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSpawnPlugin\bin\Release\netstandard2.1\AirSpawnPlugin.pdb
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSpawnPlugin\obj\Release\netstandard2.1\AirSpawnPlugin.dll
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSpawnPlugin\obj\Release\netstandard2.1\AirSpawnPlugin.pdb

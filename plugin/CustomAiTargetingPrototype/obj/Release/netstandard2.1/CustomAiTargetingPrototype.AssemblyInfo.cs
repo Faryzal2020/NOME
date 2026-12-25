@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CustomAiTargetingPrototype")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+107ae34c70674273e13cf41f003d6953ad4282d4")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+28365afcec0a3620755388f19ba82b4b168396a2")]
 [assembly: System.Reflection.AssemblyProductAttribute("CustomAiTargetingPrototype")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CustomAiTargetingPrototype")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

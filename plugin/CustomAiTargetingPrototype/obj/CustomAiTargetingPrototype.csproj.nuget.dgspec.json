@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\CustomAiTargetingPrototype\\CustomAiTargetingPrototype.csproj": {}
+    "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\CustomAiTargetingPrototype\\CustomAiTargetingPrototype.csproj": {}
   },
   "projects": {
-    "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\CustomAiTargetingPrototype\\CustomAiTargetingPrototype.csproj": {
+    "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\CustomAiTargetingPrototype\\CustomAiTargetingPrototype.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\CustomAiTargetingPrototype\\CustomAiTargetingPrototype.csproj",
+        "projectUniqueName": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\CustomAiTargetingPrototype\\CustomAiTargetingPrototype.csproj",
         "projectName": "CustomAiTargetingPrototype",
-        "projectPath": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\CustomAiTargetingPrototype\\CustomAiTargetingPrototype.csproj",
+        "projectPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\CustomAiTargetingPrototype\\CustomAiTargetingPrototype.csproj",
         "packagesPath": "C:\\Users\\fary2\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\CustomAiTargetingPrototype\\obj\\",
+        "outputPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\CustomAiTargetingPrototype\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\fary2\\AppData\\Roaming\\NuGet\\NuGet.Config",

@@ -39,6 +39,9 @@ namespace CustomAiTargetingPrototype
         public bool fallbackToVanilla = true;
         public bool forceBombingAltitude = false;
         public float bombingAltitude = 3500f;
+        public bool flyInFormation = false;
+        public float formationSpacing = 150f;
+        public string formationShape = "Vee";
         [JsonIgnore]
         public bool isRuntimeOverride = false;
     }
@@ -94,6 +97,7 @@ namespace CustomAiTargetingPrototype
             _editorUi = new EditorTargetingUI(this);
 
             _harmony = new Harmony(PluginGuid);
+            _harmony.PatchAll(typeof(MissionManagerSetMissionPatch));
             _harmony.PatchAll(typeof(CombatAiChooseHqTargetPatch));
             _harmony.PatchAll(typeof(CombatAiLookForBombingTargetsPatch));
             _harmony.PatchAll(typeof(CombatAiLookForMissileTargetsPatch));
@@ -101,11 +105,14 @@ namespace CustomAiTargetingPrototype
             _harmony.PatchAll(typeof(AiPilotRunAttackModePatch));
             _harmony.PatchAll(typeof(AiPilotThreatAvoidancePatch));
             _harmony.PatchAll(typeof(AiPilotIgnoreThreatsPatch));
+            _harmony.PatchAll(typeof(AutopilotPlaneFormationBankPatch));
             _harmony.PatchAll(typeof(AircraftOptionsSelectionPatch));
 
-            MissionManager.onMissionLoad.AddListener(this, OnMissionLoaded);
+            // NOTE: Do NOT rely on MissionManager.onMissionLoad — Nuclear Option calls onMissionLoad.Clear()
+            // on every scene transition (Editor <-> Playtest <-> MainMenu). MissionManagerSetMissionPatch
+            // hooks MissionManager.SetMission directly so it survives all scene transitions permanently.
             MissionSaveLoad.AfterSave.AddListener(this, OnMissionSaved);
-            if (MissionManager.CurrentMission != null)
+            if (MissionManager.CurrentMission != null && MissionManager.CurrentMission != Mission.NullMission)
             {
                 OnMissionLoaded(MissionManager.CurrentMission);
             }
@@ -129,7 +136,7 @@ namespace CustomAiTargetingPrototype
 
         private void OnDestroy()
         {
-            MissionManager.onMissionLoad.RemoveListener(this);
+            _editorUi?.Dispose();
             MissionSaveLoad.AfterSave.RemoveListener(this);
             _harmony?.UnpatchSelf();
             Instance = null;
@@ -212,6 +219,25 @@ namespace CustomAiTargetingPrototype
                 }
 
                 WriteSidecarFile(outPath, missionName, snapshot);
+
+                // Also sync to the canonical User Missions folder if outPath was an AutoSave/Temp editor path,
+                // so changes made after Test Play are never lost when hosting from the Main Menu.
+                try
+                {
+                    string userJson = MissionGroup.UserGroup.GetJsonPath(missionName);
+                    string userDir = Path.GetDirectoryName(userJson);
+                    if (!string.IsNullOrEmpty(userDir) && Directory.Exists(userDir))
+                    {
+                        string canonicalPath = Path.Combine(userDir, Path.GetFileNameWithoutExtension(userJson) + ".aitargets.json");
+                        if (!string.Equals(canonicalPath, outPath, StringComparison.OrdinalIgnoreCase))
+                        {
+                            WriteSidecarFile(canonicalPath, missionName, snapshot);
+                            outPath = canonicalPath;
+                        }
+                    }
+                }
+                catch { }
+
                 lock (_lock)
                 {
                     _loadedSidecarPath = outPath;
@@ -277,14 +303,33 @@ namespace CustomAiTargetingPrototype
             File.WriteAllText(path, json, Encoding.UTF8);
         }
 
-        private void OnMissionLoaded(Mission mission)
+        internal void OnMissionLoaded(Mission mission)
         {
+            bool isNullMission = mission == null || mission == Mission.NullMission ||
+                                 string.Equals(mission.Name, "NULL", StringComparison.OrdinalIgnoreCase);
+
+            if (isNullMission)
+            {
+                lock (_lock)
+                {
+                    _telemetry.Clear();
+                    // Keep _loadedMissionName / _editorDirty / _sidecarDirectives if dirty so Play-from-Editor
+                    // (which briefly sets CurrentMission = NullMission during scene transition) preserves unsaved edits.
+                    if (!_editorDirty)
+                    {
+                        _sidecarDirectives.Clear();
+                        _loadedSidecarPath = null;
+                        _loadedMissionName = null;
+                    }
+                }
+                return;
+            }
+
             // Preserve unsaved in-editor directives when clicking "Play / Test Mission" on the same mission
             bool keepUnsavedEditorDirectives = false;
             lock (_lock)
             {
                 if (_editorDirty &&
-                    mission != null &&
                     !string.IsNullOrEmpty(_loadedMissionName) &&
                     string.Equals(_loadedMissionName, mission.Name, StringComparison.OrdinalIgnoreCase) &&
                     _sidecarDirectives.Count > 0)
@@ -299,12 +344,7 @@ namespace CustomAiTargetingPrototype
                     _loadedSidecarPath = null;
                     _editorDirty = false;
                 }
-                _loadedMissionName = mission?.Name;
-            }
-
-            if (mission == null)
-            {
-                return;
+                _loadedMissionName = mission.Name;
             }
 
             if (keepUnsavedEditorDirectives)
@@ -439,6 +479,90 @@ namespace CustomAiTargetingPrototype
             }
 
             return null;
+        }
+
+        internal bool TryGetFormationRole(Aircraft aircraft, TargetingDirective directive, out Aircraft leader, out int slotIndex, out int totalMembers)
+        {
+            leader = null;
+            slotIndex = -1;
+            totalMembers = 0;
+
+            if (aircraft == null || directive == null || !directive.flyInFormation || UnitRegistry.allAircraft == null)
+            {
+                return false;
+            }
+
+            var members = new List<Aircraft>();
+            foreach (var ac in UnitRegistry.allAircraft)
+            {
+                if (ac == null || ac.disabled || ac.Player != null) continue;
+                if (ac.NetworkHQ != aircraft.NetworkHQ) continue;
+                if (FindMatchingDirective(ac) == directive)
+                {
+                    members.Add(ac);
+                }
+            }
+
+            if (members.Count < 2)
+            {
+                return false;
+            }
+
+            // Deterministic ordering: unitNames list order first, then UniqueName alphabetically
+            members.Sort((a, b) =>
+            {
+                int idxA = IndexInUnitNames(directive, a.UniqueName);
+                int idxB = IndexInUnitNames(directive, b.UniqueName);
+                if (idxA != idxB) return idxA.CompareTo(idxB);
+                return string.Compare(a.UniqueName ?? a.unitName ?? "", b.UniqueName ?? b.unitName ?? "", StringComparison.OrdinalIgnoreCase);
+            });
+
+            totalMembers = members.Count;
+            leader = members[0];
+            slotIndex = members.IndexOf(aircraft);
+            return slotIndex >= 0;
+        }
+
+        private static int IndexInUnitNames(TargetingDirective directive, string uniqueName)
+        {
+            if (directive?.unitNames == null || string.IsNullOrEmpty(uniqueName)) return int.MaxValue;
+            for (int i = 0; i < directive.unitNames.Count; i++)
+            {
+                if (string.Equals(directive.unitNames[i], uniqueName, StringComparison.OrdinalIgnoreCase))
+                    return i;
+            }
+            return int.MaxValue;
+        }
+
+        internal static Vector3 ComputeFormationSlotOffset(string shape, int slotIndex, float spacing)
+        {
+            if (slotIndex <= 0) return Vector3.zero;
+            float s = Mathf.Clamp(spacing, 60f, 1500f);
+            string normalized = (shape ?? "Vee").Trim();
+
+            if (normalized.Equals("EchelonRight", StringComparison.OrdinalIgnoreCase))
+            {
+                return new Vector3(slotIndex * s, slotIndex * 12f, -slotIndex * s * 0.7f);
+            }
+            if (normalized.Equals("EchelonLeft", StringComparison.OrdinalIgnoreCase))
+            {
+                return new Vector3(-slotIndex * s, slotIndex * 12f, -slotIndex * s * 0.7f);
+            }
+            if (normalized.Equals("LineAbreast", StringComparison.OrdinalIgnoreCase))
+            {
+                float side = (slotIndex % 2 == 1) ? 1f : -1f;
+                int rank = (slotIndex + 1) / 2;
+                return new Vector3(side * rank * s, rank * 10f, 0f);
+            }
+            if (normalized.Equals("Trail", StringComparison.OrdinalIgnoreCase))
+            {
+                return new Vector3(0f, slotIndex * 20f, -slotIndex * s * 1.4f);
+            }
+
+            // Default: "Vee" (bomber V / finger-four with vertical step-up to prevent collisions)
+            float vSide = (slotIndex % 2 == 1) ? 1f : -1f;
+            int vRank = (slotIndex + 1) / 2;
+            return new Vector3(vSide * vRank * s, vRank * 15f, -vRank * s * 0.85f);
         }
 
         private static bool Matches(TargetingDirective d, string unitName, string groupName)
@@ -609,8 +733,17 @@ namespace CustomAiTargetingPrototype
         private static int GetAircraftTargetOffset(Aircraft aircraft, TargetingDirective directive, int targetCount)
         {
             if (targetCount <= 1 || aircraft == null || directive == null) return 0;
+            int unitCount = directive.unitNames != null ? directive.unitNames.Count : 0;
+            int groupCount = directive.groupNames != null ? directive.groupNames.Count : 0;
+
+            // Single-aircraft directive: strictly respect the user's priority order (index 0 first)
+            if (unitCount <= 1 && groupCount == 0)
+            {
+                return 0;
+            }
+
             string acName = aircraft.UniqueName;
-            if (!string.IsNullOrEmpty(acName) && directive.unitNames != null && directive.unitNames.Count > 1)
+            if (!string.IsNullOrEmpty(acName) && unitCount > 1)
             {
                 for (int i = 0; i < directive.unitNames.Count; i++)
                 {
@@ -1153,6 +1286,22 @@ namespace CustomAiTargetingPrototype
 
     // ---- Harmony Patches ----
 
+    [HarmonyPatch(typeof(MissionManager), nameof(MissionManager.SetMission))]
+    internal static class MissionManagerSetMissionPatch
+    {
+        private static void Postfix(Mission mission)
+        {
+            try
+            {
+                CustomAiTargetingPlugin.Instance?.OnMissionLoaded(mission);
+            }
+            catch (Exception ex)
+            {
+                CustomAiTargetingPlugin.Log?.LogError($"Error in MissionManager.SetMission postfix: {ex}");
+            }
+        }
+    }
+
     [HarmonyPatch(typeof(CombatAI), nameof(CombatAI.ChooseHQTarget))]
     internal static class CombatAiChooseHqTargetPatch
     {
@@ -1249,6 +1398,39 @@ namespace CustomAiTargetingPrototype
         private static readonly FieldInfo CurrentTargetField = AccessTools.Field(typeof(AIPilotCombatModes), "currentTarget");
         private static readonly FieldInfo EvadeModeField = AccessTools.Field(typeof(AIPilotCombatModes), "evadeMode");
 
+        private static float ComputeDampedClimbSlope(Aircraft aircraft, float altErrorMeters, float maxSlopeCap = 0.20f)
+        {
+            if (aircraft == null) return 0f;
+
+            float vy = aircraft.rb != null ? aircraft.rb.linearVelocity.y : 0f;
+            float speed = Mathf.Max(aircraft.speed, 80f);
+            float mass = aircraft.rb != null ? aircraft.rb.mass : 15000f;
+            float heaviness = Mathf.Clamp01((mass - 18000f) / 45000f);
+
+            if (Mathf.Abs(altErrorMeters) < 6f && Mathf.Abs(vy) < 1.5f)
+            {
+                return 0f;
+            }
+
+            float kp = Mathf.Lerp(0.14f, 0.065f, heaviness);
+            float maxVy = Mathf.Lerp(45f, 18f, heaviness);
+            float desiredVy = Mathf.Clamp(altErrorMeters * kp, -maxVy, maxVy);
+
+            float kd = Mathf.Lerp(0.65f, 1.15f, heaviness);
+            float rawSlope = (desiredVy + kd * (desiredVy - vy)) / speed;
+
+            float heavySlopeCap = Mathf.Lerp(maxSlopeCap, Mathf.Min(maxSlopeCap, 0.13f), heaviness);
+            return Mathf.Clamp(rawSlope, -heavySlopeCap, heavySlopeCap);
+        }
+
+        private static float ComputeMslSafeError(Aircraft aircraft, float desiredAlt)
+        {
+            if (aircraft == null) return 0f;
+            float terrainY = aircraft.GlobalPosition().y - aircraft.radarAlt;
+            float targetY = Mathf.Max(desiredAlt, terrainY + 250f);
+            return targetY - aircraft.GlobalPosition().y;
+        }
+
         private static void Postfix(AIPilotCombatModes __instance)
         {
             try
@@ -1303,18 +1485,55 @@ namespace CustomAiTargetingPrototype
     {
         private static readonly FieldInfo AircraftField = AccessTools.Field(typeof(PilotBaseState), "aircraft");
         private static readonly FieldInfo DestinationField = AccessTools.Field(typeof(PilotBaseState), "destination");
+        private static readonly FieldInfo ControlInputsField = AccessTools.Field(typeof(PilotBaseState), "controlInputs");
         private static readonly FieldInfo AttackModeField = AccessTools.Field(typeof(AIPilotCombatModes), "attackMode");
         private static readonly FieldInfo EvadeModeField = AccessTools.Field(typeof(AIPilotCombatModes), "evadeMode");
         private static readonly FieldInfo TargetHeightField = AccessTools.Field(typeof(AIPilotCombatModes), "targetHeight");
         private static readonly FieldInfo FollowTerrainField = AccessTools.Field(typeof(AIPilotCombatModes), "followTerrain");
+        private static readonly FieldInfo AimVelocityField = AccessTools.Field(typeof(AIPilotCombatModes), "aimVelocity");
+        private static readonly FieldInfo AimEffortField = AccessTools.Field(typeof(AIPilotCombatModes), "aimEffort");
         private static readonly FieldInfo CurrentTargetField = AccessTools.Field(typeof(AIPilotCombatModes), "currentTarget");
         private static readonly FieldInfo CurrentWeaponInfoField = AccessTools.Field(typeof(AIPilotCombatModes), "currentWeaponInfo");
 
         // AIPilotCombatModes.AttackMode enum values:
-        // 0 = FlyingToTarget, 4 = Bombing, 5 = GlideBombing
+        // 0 = FlyingToTarget, 3 = NoTarget, 4 = Bombing, 5 = GlideBombing
         private const int ModeFlyingToTarget = 0;
+        private const int ModeNoTarget = 3;
         private const int ModeBombing = 4;
         private const int ModeGlideBombing = 5;
+
+        private static float ComputeDampedClimbSlope(Aircraft aircraft, float altErrorMeters, float maxSlopeCap = 0.20f)
+        {
+            if (aircraft == null) return 0f;
+
+            float vy = aircraft.rb != null ? aircraft.rb.linearVelocity.y : 0f;
+            float speed = Mathf.Max(aircraft.speed, 80f);
+            float mass = aircraft.rb != null ? aircraft.rb.mass : 15000f;
+            float heaviness = Mathf.Clamp01((mass - 18000f) / 45000f);
+
+            if (Mathf.Abs(altErrorMeters) < 6f && Mathf.Abs(vy) < 1.5f)
+            {
+                return 0f;
+            }
+
+            float kp = Mathf.Lerp(0.14f, 0.065f, heaviness);
+            float maxVy = Mathf.Lerp(45f, 18f, heaviness);
+            float desiredVy = Mathf.Clamp(altErrorMeters * kp, -maxVy, maxVy);
+
+            float kd = Mathf.Lerp(0.65f, 1.15f, heaviness);
+            float rawSlope = (desiredVy + kd * (desiredVy - vy)) / speed;
+
+            float heavySlopeCap = Mathf.Lerp(maxSlopeCap, Mathf.Min(maxSlopeCap, 0.13f), heaviness);
+            return Mathf.Clamp(rawSlope, -heavySlopeCap, heavySlopeCap);
+        }
+
+        private static float ComputeMslSafeError(Aircraft aircraft, float desiredAlt)
+        {
+            if (aircraft == null) return 0f;
+            float terrainY = aircraft.GlobalPosition().y - aircraft.radarAlt;
+            float targetY = Mathf.Max(desiredAlt, terrainY + 250f);
+            return targetY - aircraft.GlobalPosition().y;
+        }
 
         private static void Postfix(AIPilotCombatModes __instance)
         {
@@ -1325,7 +1544,7 @@ namespace CustomAiTargetingPrototype
                 if (aircraft == null || !aircraft.IsServer || aircraft.Player != null) return;
 
                 var directive = CustomAiTargetingPlugin.Instance.FindMatchingDirective(aircraft);
-                if (directive == null || !directive.forceBombingAltitude || directive.bombingAltitude <= 0f) return;
+                if (directive == null) return;
 
                 // Respect active missile evasion unless ignoreAllThreats is enabled
                 if (!directive.ignoreAllThreats)
@@ -1334,52 +1553,187 @@ namespace CustomAiTargetingPrototype
                     if (evadeVal != null && Convert.ToInt32(evadeVal) != 0) return;
                 }
 
-                var currentTarget = CurrentTargetField?.GetValue(__instance) as Unit;
-                if (currentTarget == null || currentTarget.disabled) return;
-
-                var weaponInfo = CurrentWeaponInfoField?.GetValue(__instance) as WeaponInfo;
-                if (weaponInfo == null || (!weaponInfo.bomb && !weaponInfo.glideBomb)) return;
-
                 object modeObj = AttackModeField?.GetValue(__instance);
                 if (modeObj == null) return;
                 int mode = Convert.ToInt32(modeObj);
 
-                float desiredAlt = Mathf.Clamp(directive.bombingAltitude, 100f, 8000f);
+                var currentTarget = CurrentTargetField?.GetValue(__instance) as Unit;
+                var weaponInfo = CurrentWeaponInfoField?.GetValue(__instance) as WeaponInfo;
+                bool usingBombs = weaponInfo != null && (weaponInfo.bomb || weaponInfo.glideBomb);
 
-                if (mode == ModeFlyingToTarget)
+                // 1. Force Bombing Altitude (applies to leader and solo aircraft; wingmen inherit leader's altitude + vertical step)
+                if (directive.forceBombingAltitude && directive.bombingAltitude > 0f &&
+                    currentTarget != null && !currentTarget.disabled && usingBombs)
                 {
-                    TargetHeightField?.SetValue(__instance, desiredAlt);
-                }
-                else if (mode == ModeBombing || mode == ModeGlideBombing)
-                {
-                    // Maintain horizontal alignment toward destination/target while holding level at desiredAlt (AGL)
-                    GlobalPosition acPos = aircraft.GlobalPosition();
-                    GlobalPosition curDest = (GlobalPosition)DestinationField.GetValue(__instance);
-                    Vector3 horiz = curDest - acPos;
-                    horiz.y = 0f;
-                    if (horiz.sqrMagnitude < 1f)
+                    float desiredAlt = Mathf.Clamp(directive.bombingAltitude, 100f, 8000f);
+
+                    if (mode == ModeFlyingToTarget)
                     {
-                        horiz = currentTarget.GlobalPosition() - acPos;
-                        horiz.y = 0f;
+                        TargetHeightField?.SetValue(__instance, desiredAlt);
                     }
-                    Vector3 horizDir = horiz.sqrMagnitude > 0.001f ? horiz.normalized : aircraft.transform.forward;
-                    horizDir.y = 0f;
-                    if (horizDir.sqrMagnitude > 0.001f) horizDir.Normalize();
+                    else if (mode == ModeBombing || mode == ModeGlideBombing)
+                    {
+                        GlobalPosition acPos = aircraft.GlobalPosition();
+                        GlobalPosition curDest = (GlobalPosition)DestinationField.GetValue(__instance);
+                        Vector3 horiz = curDest - acPos;
+                        horiz.y = 0f;
+                        if (horiz.sqrMagnitude < 1f)
+                        {
+                            horiz = currentTarget.GlobalPosition() - acPos;
+                            horiz.y = 0f;
+                        }
+                        Vector3 horizDir = horiz.sqrMagnitude > 0.001f ? horiz.normalized : aircraft.transform.forward;
+                        horizDir.y = 0f;
+                        if (horizDir.sqrMagnitude > 0.001f) horizDir.Normalize();
 
-                    float altError = desiredAlt - aircraft.radarAlt;
-                    float climbSlope = Mathf.Clamp(altError / 800f, -0.25f, 0.25f);
-                    GlobalPosition levelDest = acPos + (horizDir + Vector3.up * climbSlope) * 500f;
+                        float altError = ComputeMslSafeError(aircraft, desiredAlt);
+                        float climbSlope = ComputeDampedClimbSlope(aircraft, altError, 0.18f);
+                        GlobalPosition levelDest = acPos + (horizDir + Vector3.up * climbSlope) * 3500f;
 
-                    DestinationField?.SetValue(__instance, levelDest);
-                    TargetHeightField?.SetValue(__instance, desiredAlt);
-                    // Keep terrain safety if dangerously low, otherwise steer smoothly via climbSlope
-                    bool tooLow = aircraft.radarAlt < 120f;
-                    FollowTerrainField?.SetValue(__instance, tooLow);
+                        DestinationField?.SetValue(__instance, levelDest);
+                        TargetHeightField?.SetValue(__instance, desiredAlt);
+                        AimVelocityField?.SetValue(__instance, true);
+                        bool tooLow = aircraft.radarAlt < 120f;
+                        FollowTerrainField?.SetValue(__instance, tooLow);
+                    }
+                }
+
+                // 2. Formation Flight Controller (leader cruises at 0.85 throttle; wingmen hold smooth pure-pursuit slots)
+                if (directive.flyInFormation &&
+                    (mode == ModeFlyingToTarget || mode == ModeBombing || mode == ModeGlideBombing || mode == ModeNoTarget) &&
+                    CustomAiTargetingPlugin.Instance.TryGetFormationRole(aircraft, directive, out Aircraft leader, out int slotIndex, out int _))
+                {
+                    var inputs = ControlInputsField?.GetValue(__instance) as ControlInputs;
+
+                    if (slotIndex == 0)
+                    {
+                        // Leader leaves throttle headroom so wingmen can smoothly match speed without lagging behind
+                        if (inputs != null && aircraft.radarAlt > 150f)
+                        {
+                            inputs.throttle = Mathf.Min(inputs.throttle, 0.78f);
+                        }
+                        // Disable TerrainWaypoint jinking when high enough so the leader flies a rock-steady heading
+                        if (aircraft.radarAlt > 250f && mode == ModeFlyingToTarget)
+                        {
+                            GlobalPosition acPos = aircraft.GlobalPosition();
+                            GlobalPosition curDest = (GlobalPosition)DestinationField.GetValue(__instance);
+                            Vector3 horiz = curDest - acPos;
+                            horiz.y = 0f;
+                            if (horiz.sqrMagnitude > 1f)
+                            {
+                                float targetH = TargetHeightField != null ? (float)TargetHeightField.GetValue(__instance) : aircraft.radarAlt;
+                                float altErr = ComputeMslSafeError(aircraft, targetH);
+                                float slope = ComputeDampedClimbSlope(aircraft, altErr, 0.18f);
+                                DestinationField?.SetValue(__instance, acPos + (horiz.normalized + Vector3.up * slope) * 3500f);
+                                FollowTerrainField?.SetValue(__instance, false);
+                                AimVelocityField?.SetValue(__instance, true);
+                            }
+                        }
+                    }
+                    else if (leader != null && !leader.disabled && leader.radarAlt > 80f)
+                    {
+                        // Wingman: check if we need to briefly break off for final off-axis bomb alignment
+                        bool allowFormation = true;
+                        if ((mode == ModeBombing || mode == ModeGlideBombing) && currentTarget != null && !currentTarget.disabled)
+                        {
+                            Vector3 toTgt = currentTarget.GlobalPosition() - aircraft.GlobalPosition();
+                            toTgt.y = 0f;
+                            float horizDist = toTgt.magnitude;
+                            Vector3 leaderFwdCheck = leader.rb != null && leader.rb.linearVelocity.sqrMagnitude > 100f
+                                ? leader.rb.linearVelocity : leader.transform.forward;
+                            leaderFwdCheck.y = 0f;
+                            if (horizDist < 3500f && leaderFwdCheck.sqrMagnitude > 0.1f &&
+                                Vector3.Angle(leaderFwdCheck, toTgt) > 8f)
+                            {
+                                allowFormation = false;
+                            }
+                        }
+
+                        if (allowFormation)
+                        {
+                            GlobalPosition leaderPos = leader.GlobalPosition();
+                            Vector3 leaderFwd = (leader.rb != null && leader.rb.linearVelocity.sqrMagnitude > 100f)
+                                ? leader.rb.linearVelocity
+                                : leader.transform.forward;
+                            leaderFwd.y = 0f;
+                            if (leaderFwd.sqrMagnitude < 0.001f) leaderFwd = Vector3.forward;
+                            leaderFwd.Normalize();
+
+                            Vector3 leaderRight = Vector3.Cross(Vector3.up, leaderFwd).normalized;
+                            Vector3 localOffset = CustomAiTargetingPlugin.ComputeFormationSlotOffset(
+                                directive.formationShape, slotIndex, directive.formationSpacing);
+
+                            GlobalPosition slotPos = leaderPos
+                                + leaderRight * localOffset.x
+                                + Vector3.up * localOffset.y
+                                + leaderFwd * localOffset.z;
+
+                            GlobalPosition acPos = aircraft.GlobalPosition();
+                            // Pure-pursuit lookahead point: prevents lateral hunting and wingtip collisions
+                            float lookahead = Mathf.Max(aircraft.speed * 4f, 800f);
+                            GlobalPosition aimPoint = slotPos + leaderFwd * lookahead;
+
+                            // Smooth altitude control matching slotPos.y (with terrain floor safety)
+                            float desiredY = slotPos.y;
+                            float currentY = acPos.y;
+                            float yErr = desiredY - currentY;
+                            Vector3 toAim = aimPoint - acPos;
+                            toAim.y = 0f;
+                            Vector3 aimDir = toAim.sqrMagnitude > 0.001f ? toAim.normalized : leaderFwd;
+                            float slope = ComputeDampedClimbSlope(aircraft, yErr, 0.18f);
+                            GlobalPosition smoothDest = acPos + (aimDir + Vector3.up * slope) * 3500f;
+
+                            DestinationField?.SetValue(__instance, smoothDest);
+                            TargetHeightField?.SetValue(__instance, Mathf.Clamp(leader.radarAlt + localOffset.y, 120f, 8000f));
+                            FollowTerrainField?.SetValue(__instance, aircraft.radarAlt < 150f);
+                            AimVelocityField?.SetValue(__instance, true);
+                            float massW = aircraft.rb != null ? aircraft.rb.mass : 15000f;
+                            float heavyW = Mathf.Clamp01((massW - 18000f) / 45000f);
+                            AimEffortField?.SetValue(__instance, Mathf.Lerp(0.38f, 0.25f, heavyW));
+
+                            // Smooth throttle matching based on along-track error relative to slot
+                            // Keep a minimum 0.60 throttle floor so heavy bombers at high altitude never bleed energy and fall behind
+                            if (inputs != null)
+                            {
+                                float alongError = Vector3.Dot(slotPos - acPos, leaderFwd);
+                                float matchedThrottle = Mathf.Clamp(0.78f + alongError * 0.002f, 0.60f, 1f);
+                                inputs.throttle = matchedThrottle;
+                            }
+                        }
+                    }
                 }
             }
             catch (Exception ex)
             {
                 CustomAiTargetingPlugin.Log?.LogError($"Error in RunAttackMode postfix: {ex}");
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(AutopilotPlane), nameof(AutopilotPlane.AutoAim))]
+    internal static class AutopilotPlaneFormationBankPatch
+    {
+        private static readonly FieldInfo AircraftField = AccessTools.Field(typeof(Autopilot), "aircraft");
+
+        private static void Prefix(AutopilotPlane __instance, ref float bankAllowed, ref float effort)
+        {
+            try
+            {
+                if (CustomAiTargetingPlugin.Instance == null || __instance == null) return;
+                var aircraft = AircraftField?.GetValue(__instance) as Aircraft;
+                if (aircraft == null || !aircraft.IsServer || aircraft.Player != null) return;
+
+                var directive = CustomAiTargetingPlugin.Instance.FindMatchingDirective(aircraft);
+                if (directive != null && directive.flyInFormation && aircraft.radarAlt > 100f)
+                {
+                    // Cap bank angle to 35 deg so heavy bombers in formation never roll violently left/right
+                    bankAllowed = Mathf.Min(bankAllowed, 35f);
+                    effort = Mathf.Min(effort, 0.45f);
+                }
+            }
+            catch (Exception ex)
+            {
+                CustomAiTargetingPlugin.Log?.LogError($"Error in AutopilotPlane.AutoAim prefix: {ex}");
             }
         }
     }

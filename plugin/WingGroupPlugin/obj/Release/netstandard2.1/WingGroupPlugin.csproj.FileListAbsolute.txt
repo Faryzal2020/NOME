@@ -1,0 +1,11 @@
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\WingGroupPlugin\obj\Release\netstandard2.1\WingGroupPlugin.csproj.AssemblyReference.cache
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\WingGroupPlugin\obj\Release\netstandard2.1\WingGroupPlugin.GeneratedMSBuildEditorConfig.editorconfig
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\WingGroupPlugin\obj\Release\netstandard2.1\WingGroupPlugin.AssemblyInfoInputs.cache
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\WingGroupPlugin\obj\Release\netstandard2.1\WingGroupPlugin.AssemblyInfo.cs
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\WingGroupPlugin\obj\Release\netstandard2.1\WingGroupPlugin.csproj.CoreCompileInputs.cache
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\WingGroupPlugin\obj\Release\netstandard2.1\WingGroupPlugin.sourcelink.json
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\WingGroupPlugin\bin\Release\netstandard2.1\WingGroupPlugin.deps.json
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\WingGroupPlugin\bin\Release\netstandard2.1\WingGroupPlugin.dll
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\WingGroupPlugin\bin\Release\netstandard2.1\WingGroupPlugin.pdb
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\WingGroupPlugin\obj\Release\netstandard2.1\WingGroupPlugin.dll
+c:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\WingGroupPlugin\obj\Release\netstandard2.1\WingGroupPlugin.pdb

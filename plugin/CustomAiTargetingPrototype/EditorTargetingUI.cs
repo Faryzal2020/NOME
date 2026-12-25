@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using NuclearOption.SavedMission;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace CustomAiTargetingPrototype
 {
@@ -12,7 +13,8 @@ namespace CustomAiTargetingPrototype
         private readonly CustomAiTargetingPlugin _plugin;
 
         private bool _windowOpen;
-        private Rect _windowRect = new Rect(24f, 80f, 540f, 620f);
+        private Rect _windowRect = new Rect(960f, 86f, 540f, 620f);
+        private bool _windowPositioned;
         private const int WindowId = 948271;
 
         private int _selectedDirectiveIdx = -1;
@@ -39,11 +41,92 @@ namespace CustomAiTargetingPrototype
         private GUIStyle _mutedStyle;
         private bool _stylesInit;
 
+        // Invisible uGUI raycast blocker so clicks/scrolls on the IMGUI window never pass through to editor UI or 3D map
+        private GameObject _blockerCanvasObj;
+        private RectTransform _toggleBlockerRect;
+        private RectTransform _windowBlockerRect;
+
         private static readonly string[] TargetCategories = { "All", "Airbases", "Buildings", "Vehicles", "Ships", "Aircraft", "Groups" };
+        private static readonly string[] FormationShapes = { "Vee", "EchelonRight", "EchelonLeft", "LineAbreast", "Trail" };
 
         public EditorTargetingUI(CustomAiTargetingPlugin plugin)
         {
             _plugin = plugin;
+        }
+
+        public void Dispose()
+        {
+            if (_blockerCanvasObj != null)
+            {
+                UnityEngine.Object.Destroy(_blockerCanvasObj);
+                _blockerCanvasObj = null;
+                _toggleBlockerRect = null;
+                _windowBlockerRect = null;
+            }
+        }
+
+        private void EnsureBlocker()
+        {
+            if (_blockerCanvasObj != null) return;
+            _blockerCanvasObj = new GameObject("CustomAiTargeting_IMGUIClickBlocker");
+            UnityEngine.Object.DontDestroyOnLoad(_blockerCanvasObj);
+
+            var canvas = _blockerCanvasObj.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 32701;
+            _blockerCanvasObj.AddComponent<GraphicRaycaster>();
+
+            _toggleBlockerRect = CreateBlockerPanel(_blockerCanvasObj.transform, "ToggleBlocker");
+            _windowBlockerRect = CreateBlockerPanel(_blockerCanvasObj.transform, "WindowBlocker");
+        }
+
+        private static RectTransform CreateBlockerPanel(Transform parent, string name)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var img = go.AddComponent<Image>();
+            img.color = new Color(0f, 0f, 0f, 0f);
+            img.raycastTarget = true;
+            var rt = img.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.zero;
+            rt.pivot = new Vector2(0f, 1f);
+            return rt;
+        }
+
+        private void UpdateBlocker(bool editorActive, Rect toggleRect, bool windowOpen, Rect windowRect)
+        {
+            if (!editorActive)
+            {
+                if (_blockerCanvasObj != null && _blockerCanvasObj.activeSelf)
+                {
+                    _blockerCanvasObj.SetActive(false);
+                }
+                return;
+            }
+
+            EnsureBlocker();
+            if (!_blockerCanvasObj.activeSelf)
+            {
+                _blockerCanvasObj.SetActive(true);
+            }
+
+            ApplyRect(_toggleBlockerRect, toggleRect, true);
+            ApplyRect(_windowBlockerRect, windowRect, windowOpen);
+        }
+
+        private static void ApplyRect(RectTransform rt, Rect imguiRect, bool visible)
+        {
+            if (rt == null) return;
+            if (rt.gameObject.activeSelf != visible)
+            {
+                rt.gameObject.SetActive(visible);
+            }
+            if (visible)
+            {
+                rt.anchoredPosition = new Vector2(imguiRect.x, Screen.height - imguiRect.y);
+                rt.sizeDelta = new Vector2(imguiRect.width, imguiRect.height);
+            }
         }
 
         public void SetSelectedAircraft(IEnumerable<SavedUnit> units)
@@ -74,7 +157,13 @@ namespace CustomAiTargetingPrototype
 
         public void OnUpdate()
         {
-            if (GameManager.gameState != GameState.Editor || _legacyInputFailed)
+            if (GameManager.gameState != GameState.Editor)
+            {
+                UpdateBlocker(false, default, false, default);
+                return;
+            }
+
+            if (_legacyInputFailed)
             {
                 return;
             }
@@ -111,10 +200,10 @@ namespace CustomAiTargetingPrototype
             string dirtyMark = _plugin.IsEditorDirty ? "*" : "";
             string toggleLabel = $"AI Targets ({directives.Count}){dirtyMark} [F8]";
 
-            // Compact toggle button at top-center-right so it doesn't collide with editor navbar
-            float btnW = 175f;
+            // Placed below the Mission Editor's top navbar, right-aligned (F7 sits cleanly to the left with an 8px gap)
+            float btnW = 180f;
             float btnH = 26f;
-            Rect toggleRect = new Rect(Screen.width - btnW - 220f, 8f, btnW, btnH);
+            Rect toggleRect = new Rect(Screen.width - btnW - 12f, 52f, btnW, btnH);
             if (GUI.Button(toggleRect, toggleLabel))
             {
                 _windowOpen = !_windowOpen;
@@ -122,7 +211,15 @@ namespace CustomAiTargetingPrototype
 
             if (!_windowOpen)
             {
+                UpdateBlocker(true, toggleRect, false, default);
                 return;
+            }
+
+            if (!_windowPositioned)
+            {
+                _windowPositioned = true;
+                _windowRect.x = Mathf.Max(12f, Screen.width - _windowRect.width - 12f);
+                _windowRect.y = 86f;
             }
 
             // Clamp window inside screen bounds
@@ -130,6 +227,7 @@ namespace CustomAiTargetingPrototype
             _windowRect.y = Mathf.Clamp(_windowRect.y, 0f, Mathf.Max(0f, Screen.height - _windowRect.height));
 
             _windowRect = GUI.Window(WindowId, _windowRect, DrawWindow, $"Custom AI Targeting Editor{dirtyMark}  (F8)");
+            UpdateBlocker(true, toggleRect, true, _windowRect);
         }
 
         private void InitStyles()
@@ -490,6 +588,30 @@ namespace CustomAiTargetingPrototype
                 _plugin.MarkEditorDirty();
             }
             GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            bool flyForm = GUILayout.Toggle(d.flyInFormation, " Fly in Formation (spacing m):", GUILayout.Width(235));
+            if (flyForm != d.flyInFormation) { d.flyInFormation = flyForm; _plugin.MarkEditorDirty(); }
+            string spacingStr = GUILayout.TextField(d.formationSpacing.ToString("0", CultureInfo.InvariantCulture), GUILayout.Width(70));
+            if (float.TryParse(spacingStr, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedSpacing) &&
+                Math.Abs(parsedSpacing - d.formationSpacing) > 0.01f)
+            {
+                d.formationSpacing = Mathf.Clamp(parsedSpacing, 60f, 1500f);
+                _plugin.MarkEditorDirty();
+            }
+            GUILayout.EndHorizontal();
+
+            if (d.flyInFormation)
+            {
+                int curShapeIdx = Array.FindIndex(FormationShapes, s => string.Equals(s, d.formationShape ?? "Vee", StringComparison.OrdinalIgnoreCase));
+                if (curShapeIdx < 0) curShapeIdx = 0;
+                int newShapeIdx = GUILayout.SelectionGrid(curShapeIdx, FormationShapes, 5, _chipStyle);
+                if (newShapeIdx != curShapeIdx)
+                {
+                    d.formationShape = FormationShapes[newShapeIdx];
+                    _plugin.MarkEditorDirty();
+                }
+            }
 
             GUILayout.BeginHorizontal();
             GUILayout.Label("Min Ingress Alt (m, 0=vanilla):", GUILayout.Width(195));
