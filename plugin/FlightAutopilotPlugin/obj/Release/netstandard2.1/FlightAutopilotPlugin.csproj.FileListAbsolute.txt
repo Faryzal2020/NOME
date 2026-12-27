@@ -1,0 +1,11 @@
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\FlightAutopilotPlugin\bin\Release\netstandard2.1\FlightAutopilotPlugin.deps.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\FlightAutopilotPlugin\bin\Release\netstandard2.1\FlightAutopilotPlugin.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\FlightAutopilotPlugin\bin\Release\netstandard2.1\FlightAutopilotPlugin.pdb
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\FlightAutopilotPlugin\obj\Release\netstandard2.1\FlightAutopilotPlugin.csproj.AssemblyReference.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\FlightAutopilotPlugin\obj\Release\netstandard2.1\FlightAutopilotPlugin.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\FlightAutopilotPlugin\obj\Release\netstandard2.1\FlightAutopilotPlugin.AssemblyInfoInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\FlightAutopilotPlugin\obj\Release\netstandard2.1\FlightAutopilotPlugin.AssemblyInfo.cs
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\FlightAutopilotPlugin\obj\Release\netstandard2.1\FlightAutopilotPlugin.csproj.CoreCompileInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\FlightAutopilotPlugin\obj\Release\netstandard2.1\FlightAutopilotPlugin.sourcelink.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\FlightAutopilotPlugin\obj\Release\netstandard2.1\FlightAutopilotPlugin.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\FlightAutopilotPlugin\obj\Release\netstandard2.1\FlightAutopilotPlugin.pdb

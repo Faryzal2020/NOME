@@ -1,0 +1,11 @@
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AiGroundAvoidanceNullifierPlugin\bin\Release\netstandard2.1\AiGroundAvoidanceNullifierPlugin.deps.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AiGroundAvoidanceNullifierPlugin\bin\Release\netstandard2.1\AiGroundAvoidanceNullifierPlugin.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AiGroundAvoidanceNullifierPlugin\bin\Release\netstandard2.1\AiGroundAvoidanceNullifierPlugin.pdb
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AiGroundAvoidanceNullifierPlugin\obj\Release\netstandard2.1\AiGroundAvoidanceNullifierPlugin.csproj.AssemblyReference.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AiGroundAvoidanceNullifierPlugin\obj\Release\netstandard2.1\AiGroundAvoidanceNullifierPlugin.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AiGroundAvoidanceNullifierPlugin\obj\Release\netstandard2.1\AiGroundAvoidanceNullifierPlugin.AssemblyInfoInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AiGroundAvoidanceNullifierPlugin\obj\Release\netstandard2.1\AiGroundAvoidanceNullifierPlugin.AssemblyInfo.cs
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AiGroundAvoidanceNullifierPlugin\obj\Release\netstandard2.1\AiGroundAvoidanceNullifierPlugin.csproj.CoreCompileInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AiGroundAvoidanceNullifierPlugin\obj\Release\netstandard2.1\AiGroundAvoidanceNullifierPlugin.sourcelink.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AiGroundAvoidanceNullifierPlugin\obj\Release\netstandard2.1\AiGroundAvoidanceNullifierPlugin.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AiGroundAvoidanceNullifierPlugin\obj\Release\netstandard2.1\AiGroundAvoidanceNullifierPlugin.pdb
