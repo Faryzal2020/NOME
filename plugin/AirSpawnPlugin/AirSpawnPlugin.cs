@@ -85,6 +85,7 @@ namespace AirSpawnPlugin
             _harmony.PatchAll(typeof(HangarAircraftFilterPatch));
             _harmony.PatchAll(typeof(UnitPartTakeDamagePatch));
             _harmony.PatchAll(typeof(UnitPartApplyDamagePatch));
+            _harmony.PatchAll(typeof(AiPilotTakeoffStateFixedUpdatePatch));
 
             MissionSaveLoad.AfterSave.AddListener(this, OnMissionSaved);
             if (MissionManager.CurrentMission != null)
@@ -1313,6 +1314,60 @@ namespace AirSpawnPlugin
             if (plugin != null && __instance != null && plugin.IsProxyBuilding(__instance.parentUnit))
             {
                 return false;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Guards vanilla AIPilotTakeoffState.FixedUpdateState against InvalidOperationException
+    /// ("Nullable object must have a value") when an AI aircraft is spawned at a runway-less
+    /// AirSpawn proxy airbase (runwayUsage == null) and aircraft.speed > 10f.
+    /// </summary>
+    [HarmonyPatch(typeof(AIPilotTakeoffState), nameof(AIPilotTakeoffState.FixedUpdateState))]
+    internal static class AiPilotTakeoffStateFixedUpdatePatch
+    {
+        private static readonly System.Reflection.FieldInfo RunwayUsageField =
+            AccessTools.Field(typeof(AIPilotTakeoffState), "runwayUsage");
+        private static readonly System.Reflection.FieldInfo TakeoffQueueClearedField =
+            AccessTools.Field(typeof(AIPilotTakeoffState), "takeoffQueueCleared");
+        private static readonly System.Reflection.FieldInfo ControlInputsField =
+            AccessTools.Field(typeof(PilotBaseState), "controlInputs");
+
+        private static bool Prefix(AIPilotTakeoffState __instance, Pilot pilot)
+        {
+            try
+            {
+                if (__instance == null || RunwayUsageField == null)
+                    return true;
+
+                // Nullable<RunwayUsage> boxes to null when !HasValue
+                if (RunwayUsageField.GetValue(__instance) != null)
+                    return true;
+
+                // Prevent vanilla from dereferencing runwayUsage.Value.Runway.AllowSimultaneousTakeoff
+                TakeoffQueueClearedField?.SetValue(__instance, true);
+
+                // If this aircraft is already airborne at flying speed (e.g. spawned at an AirSpawn),
+                // transition straight out of takeoff state into combat flight state.
+                if (pilot != null && pilot.aircraft != null && !pilot.aircraft.disabled &&
+                    pilot.aircraft.radarAlt > 10f && pilot.aircraft.speed > 20f)
+                {
+                    if (pilot.AICombatState == null)
+                    {
+                        pilot.AICombatState = new AIPilotCombatModes(pilot.aircraft);
+                    }
+                    if (ControlInputsField?.GetValue(__instance) is ControlInputs inputs)
+                    {
+                        inputs.customAxis1 = 1f;
+                    }
+                    pilot.SwitchState(pilot.AICombatState);
+                    return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                AirSpawnPlugin.Log?.LogError($"Error in AIPilotTakeoffState.FixedUpdateState guard: {ex}");
             }
             return true;
         }

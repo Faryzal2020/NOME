@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\AirSpawnPlugin\\AirSpawnPlugin.csproj": {}
+    "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\AirSpawnPlugin\\AirSpawnPlugin.csproj": {}
   },
   "projects": {
-    "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\AirSpawnPlugin\\AirSpawnPlugin.csproj": {
+    "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\AirSpawnPlugin\\AirSpawnPlugin.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\AirSpawnPlugin\\AirSpawnPlugin.csproj",
+        "projectUniqueName": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\AirSpawnPlugin\\AirSpawnPlugin.csproj",
         "projectName": "AirSpawnPlugin",
-        "projectPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\AirSpawnPlugin\\AirSpawnPlugin.csproj",
+        "projectPath": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\AirSpawnPlugin\\AirSpawnPlugin.csproj",
         "packagesPath": "C:\\Users\\fary2\\.nuget\\packages\\",
-        "outputPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\AirSpawnPlugin\\obj\\",
+        "outputPath": "C:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\plugin\\AirSpawnPlugin\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\fary2\\AppData\\Roaming\\NuGet\\NuGet.Config",

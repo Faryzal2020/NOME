@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("AirSpawnPlugin")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+28365afcec0a3620755388f19ba82b4b168396a2")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a0bdade06f84170b9daa12f3075c72ca3802b980")]
 [assembly: System.Reflection.AssemblyProductAttribute("AirSpawnPlugin")]
 [assembly: System.Reflection.AssemblyTitleAttribute("AirSpawnPlugin")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

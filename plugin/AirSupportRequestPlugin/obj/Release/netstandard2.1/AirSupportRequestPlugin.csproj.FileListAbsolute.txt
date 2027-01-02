@@ -1,0 +1,11 @@
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSupportRequestPlugin\obj\Release\netstandard2.1\AirSupportRequestPlugin.csproj.AssemblyReference.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSupportRequestPlugin\obj\Release\netstandard2.1\AirSupportRequestPlugin.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSupportRequestPlugin\obj\Release\netstandard2.1\AirSupportRequestPlugin.AssemblyInfoInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSupportRequestPlugin\obj\Release\netstandard2.1\AirSupportRequestPlugin.AssemblyInfo.cs
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSupportRequestPlugin\obj\Release\netstandard2.1\AirSupportRequestPlugin.csproj.CoreCompileInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSupportRequestPlugin\obj\Release\netstandard2.1\AirSupportRequestPlugin.sourcelink.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSupportRequestPlugin\bin\Release\netstandard2.1\AirSupportRequestPlugin.deps.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSupportRequestPlugin\bin\Release\netstandard2.1\AirSupportRequestPlugin.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSupportRequestPlugin\bin\Release\netstandard2.1\AirSupportRequestPlugin.pdb
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSupportRequestPlugin\obj\Release\netstandard2.1\AirSupportRequestPlugin.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\AirSupportRequestPlugin\obj\Release\netstandard2.1\AirSupportRequestPlugin.pdb

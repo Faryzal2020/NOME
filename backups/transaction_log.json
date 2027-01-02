@@ -40,5 +40,35 @@
     "backupPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Archipelago Invasion as PALA_backup_2026-12-24T20-15-06-329Z.json",
     "changeDescription": "Defer 47 distant BDF ships (42-169km from NW Airbase) to spawn via Spawn_BDF_DistantFleets upon PALA NW Airbase Capture First",
     "fileSize": 2144712
+  },
+  {
+    "timestamp": "2026-12-27T14:48:55.587Z",
+    "backupPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Defend Heartland as BDF_backup_2026-12-27T14-48-55-584Z.json",
+    "changeDescription": "Build Defend Heartland as BDF multi-front PALA invasion mission",
+    "fileSize": 1140962
+  },
+  {
+    "timestamp": "2026-12-27T14:53:15.264Z",
+    "backupPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Defend Heartland as BDF_backup_2026-12-27T14-53-15-263Z.json",
+    "changeDescription": "Fix SavedUnitGroup formation crash and keep all ships within Terrain1 deep water bounds",
+    "fileSize": 1310127
+  },
+  {
+    "timestamp": "2026-12-27T14:54:21.301Z",
+    "backupPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Defend Heartland as BDF_backup_2026-12-27T14-54-21-300Z.json",
+    "changeDescription": "Remove ship unitGroups to avoid Nuclear Option ShipFormation_Rings crash",
+    "fileSize": 1308642
+  },
+  {
+    "timestamp": "2027-01-01T20:45:12.866Z",
+    "backupPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Defend Heartland as BDF Modded_backup_2027-01-01T20-45-12-863Z.json",
+    "changeDescription": "Reposition PALA NW/SW/NE fleets back with waypoints, delay SW (+5m) & NE (+5m->15m) fleets and all LCACs (+5m after fleet), and relocate PALA NE Base & landing zone to northern flat plain",
+    "fileSize": 1444840
+  },
+  {
+    "timestamp": "2027-01-01T21:07:43.597Z",
+    "backupPath": "c:\\Users\\fary2\\Documents\\00_ExpressJS Projects\\NOME\\backups\\Defend Heartland as BDF Modded_backup_2027-01-01T21-07-43-595Z.json",
+    "changeDescription": "Delay NW/SW/NE Tarantulas with LCACs, convert PALA_XX_Base to BDF_XX_Base with 2 helipads, 2 vehicle depots, and BDF AA/ground garrisons, add PALA post-capture Boltstrike/LADS/Stratolance subgroups, and set all PALA supply counts to 50",
+    "fileSize": 1356199
   }
 ]

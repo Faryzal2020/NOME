@@ -1,0 +1,11 @@
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\VariousUtilities\bin\Release\netstandard2.1\VariousUtilities.deps.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\VariousUtilities\bin\Release\netstandard2.1\VariousUtilities.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\VariousUtilities\bin\Release\netstandard2.1\VariousUtilities.pdb
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\VariousUtilities\obj\Release\netstandard2.1\VariousUtilities.csproj.AssemblyReference.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\VariousUtilities\obj\Release\netstandard2.1\VariousUtilities.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\VariousUtilities\obj\Release\netstandard2.1\VariousUtilities.AssemblyInfoInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\VariousUtilities\obj\Release\netstandard2.1\VariousUtilities.AssemblyInfo.cs
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\VariousUtilities\obj\Release\netstandard2.1\VariousUtilities.csproj.CoreCompileInputs.cache
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\VariousUtilities\obj\Release\netstandard2.1\VariousUtilities.sourcelink.json
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\VariousUtilities\obj\Release\netstandard2.1\VariousUtilities.dll
+C:\Users\fary2\Documents\00_ExpressJS Projects\NOME\plugin\VariousUtilities\obj\Release\netstandard2.1\VariousUtilities.pdb
